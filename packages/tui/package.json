@@ -26,8 +26,8 @@
     "@superinstance/quilt-core": "^0.4.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.5",
-    "tsx": "^4.23.15",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3"
   },
   "engines": {
