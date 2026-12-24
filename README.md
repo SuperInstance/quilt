@@ -275,7 +275,7 @@ console.log(canonicalHash(reading)); // 67c99fc8…
 
 What is checked today:
 
-| Tier | Same 40 vectors | Same ledger chain | Checked in CI |
+| Tier | Same 43 vectors | Same ledger chain | Checked in CI |
 |---|---|---|---|
 | Rust ([quilt-rust](https://github.com/SuperInstance/quilt-rust)) | yes | yes | yes, in quilt-rust |
 | TypeScript (here) | yes | yes, verify only | yes, here |
@@ -291,45 +291,47 @@ traps, and why this is not RFC 8785 are in
 
 ## ✦ The repos
 
-| # | Repo | What it does |
-|---|---|---|
-| 1 | [quilt](https://github.com/SuperInstance/quilt) | The core engine. 9 cell kinds, reactive evaluation. |
-| 2 | [quilt-rust](https://github.com/SuperInstance/quilt-rust) | Rust port. Sync core, async cells. |
-| 3 | [quilt-live](https://github.com/SuperInstance/quilt-live) | The whole engine in one HTML file. 70KB. |
-| 4 | [quilt-esp32](https://github.com/SuperInstance/quilt-esp32) | no_std Rust for ESP32. |
-| 5 | [quilt-mesh](https://github.com/SuperInstance/quilt-mesh) | Distributed cell graph. |
-| 6 | [quilt-agent](https://github.com/SuperInstance/quilt-agent) | Agent substrate. 5 SDK primitives. |
-| 7 | [quilt-time](https://github.com/SuperInstance/quilt-time) | Time cells: cron, intervals, debouncing. |
-| 8 | [quilt-vault](https://github.com/SuperInstance/quilt-vault) | Encrypted secret cells. |
-| 9 | [quilt-vision](https://github.com/SuperInstance/quilt-vision) | Vision cells: object detection, OCR. |
-| 10 | [quilt-zk](https://github.com/SuperInstance/quilt-zk) | Zero-knowledge cells. |
-| 11 | [quilt-flow](https://github.com/SuperInstance/quilt-flow) | Flow control cells. |
-| 12 | [quilt-cloudflare](https://github.com/SuperInstance/quilt-cloudflare) | Cloudflare Workers runtime. |
-| 13 | [quilt-ai](https://github.com/SuperInstance/quilt-ai) | AI cell kinds. 4 providers. |
-| 14 | [quilt-evolve](https://github.com/SuperInstance/quilt-evolve) | Self-evolving cells. RLAIF. |
-| 15 | [quilt-codespace](https://github.com/SuperInstance/quilt-codespace) | GitHub Codespaces runtime. |
-| 16 | [quilt-jetson](https://github.com/SuperInstance/quilt-jetson) | NVIDIA Jetson runtime. CUDA. |
-| 17 | [quilt-rag](https://github.com/SuperInstance/quilt-rag) | Production RAG as cells. |
-| 18 | [quilt-fleet](https://github.com/SuperInstance/quilt-fleet) | Multi-instance federation. |
-| 19 | [quilt-elf](https://github.com/SuperInstance/quilt-elf) | Invisible elves. LLM-powered background workers. |
-| 20 | [quilt-pincher](https://github.com/SuperInstance/quilt-pincher) | Reflex engine as Quilt cells. |
-| 21 | [quilt-base](https://github.com/SuperInstance/quilt-base) | Minimal container base images. |
-| 22 | [quilt-swarm](https://github.com/SuperInstance/quilt-swarm) | Docker Swarm control plane. |
-| 23 | [quilt-core-os](https://github.com/SuperInstance/quilt-core-os) | Immutable Ubuntu Core appliance. |
-| 24 | [quilt-k3s](https://github.com/SuperInstance/quilt-k3s) | K3s chaos testing framework. |
-| 25 | [quilt-nomad](https://github.com/SuperInstance/quilt-nomad) | HashiCorp Nomad control plane. |
-| 26 | [quilt-tutor](https://github.com/SuperInstance/quilt-tutor) | **Polyformalism:** Quilt in PLATO Tutor (1970). |
-| 27 | [quilt-pydantic-ai](https://github.com/SuperInstance/quilt-pydantic-ai) | **Polyformalism:** Quilt as a Pydantic-AI agent. |
-| 28 | [quilt-mojo](https://github.com/SuperInstance/quilt-mojo) | **Polyformalism:** Quilt in Mojo. |
-| 29 | [quilt-julia](https://github.com/SuperInstance/quilt-julia) | **Polyformalism:** Quilt in Julia. |
-| 30 | [quilt-chapel](https://github.com/SuperInstance/quilt-chapel) | **Polyformalism:** Quilt in Chapel. |
-| 31 | [quilt-cobol](https://github.com/SuperInstance/quilt-cobol) | **Polyformalism:** Quilt in COBOL. |
-| 32 | [quilt-c](https://github.com/SuperInstance/quilt-c) | **Polyformalism:** Quilt in C. |
-| 33 | [quilt-cpp](https://github.com/SuperInstance/quilt-cpp) | **Polyformalism:** Quilt in C++. |
-| 34 | [quilt-csharp](https://github.com/SuperInstance/quilt-csharp) | **Polyformalism:** Quilt in C#. |
-| 35 | [quilt-metal](https://github.com/SuperInstance/quilt-metal) | **Polyformalism:** Quilt in Metal. |
-| 36 | [quilt-swift](https://github.com/SuperInstance/quilt-swift) | **Polyformalism:** Quilt in Swift. |
-| 37 | [quilt-radio-orchestrator](https://github.com/SuperInstance/quilt-radio-orchestrator) | Fetalized-egg pattern. Bootstrap Quilt radio-theater sheets from a seed. |
+What each one *is* today, gone through on 24 December 2026. An essay can be the best part: the COBOL one explains a cell as well as anything here.
+
+| # | Repo | What it does | Today |
+|---|---|---|---|
+| 1 | [quilt](https://github.com/SuperInstance/quilt) | The core engine. 9 cell kinds, reactive evaluation. | runs |
+| 2 | [quilt-rust](https://github.com/SuperInstance/quilt-rust) | Rust port. Sync core, async cells. | runs |
+| 3 | [quilt-live](https://github.com/SuperInstance/quilt-live) | The whole engine in one HTML file. 70KB. | runs, 71 of 84 example sheets clean |
+| 4 | [quilt-esp32](https://github.com/SuperInstance/quilt-esp32) | no_std Rust for ESP32. | sketch; one firmware spike |
+| 5 | [quilt-mesh](https://github.com/SuperInstance/quilt-mesh) | Two cross-repo experiments, and a sketch of a cell mesh. | experiments |
+| 6 | [quilt-agent](https://github.com/SuperInstance/quilt-agent) | Agent substrate. 5 SDK primitives. | an example to run |
+| 7 | [quilt-time](https://github.com/SuperInstance/quilt-time) | Time travel for cells: history, forks, replay. | runs |
+| 8 | [quilt-vault](https://github.com/SuperInstance/quilt-vault) | Encrypted secret cells. | runs |
+| 9 | [quilt-vision](https://github.com/SuperInstance/quilt-vision) | Vision cells: object detection, OCR. | design; the demo is a mock |
+| 10 | [quilt-zk](https://github.com/SuperInstance/quilt-zk) | Zero-knowledge cells. | sketch; nothing is zero-knowledge yet |
+| 11 | [quilt-flow](https://github.com/SuperInstance/quilt-flow) | Cells as nodes and wires, laid out and exported as a sheet. | runs; no drag and drop yet |
+| 12 | [quilt-cloudflare](https://github.com/SuperInstance/quilt-cloudflare) | Cloudflare Workers runtime. | value cells run; formulas do not on Workers |
+| 13 | [quilt-ai](https://github.com/SuperInstance/quilt-ai) | AI cell kinds. 4 providers. | runs |
+| 14 | [quilt-evolve](https://github.com/SuperInstance/quilt-evolve) | Self-evolving cells. RLAIF. | runs |
+| 15 | [quilt-codespace](https://github.com/SuperInstance/quilt-codespace) | GitHub Codespaces runtime. | the HTTP store runs; no formulas yet |
+| 16 | [quilt-jetson](https://github.com/SuperInstance/quilt-jetson) | NVIDIA Jetson runtime. CUDA. | runs; not checked on a Jetson |
+| 17 | [quilt-rag](https://github.com/SuperInstance/quilt-rag) | Production RAG as cells. | runs |
+| 18 | [quilt-fleet](https://github.com/SuperInstance/quilt-fleet) | Multi-instance federation. | runs |
+| 19 | [quilt-elf](https://github.com/SuperInstance/quilt-elf) | Invisible elves. LLM-powered background workers. | parts; no tasks to do yet |
+| 20 | [quilt-pincher](https://github.com/SuperInstance/quilt-pincher) | Reflex engine as Quilt cells. | runs |
+| 21 | [quilt-base](https://github.com/SuperInstance/quilt-base) | Minimal container base images. | recipes; no image published |
+| 22 | [quilt-swarm](https://github.com/SuperInstance/quilt-swarm) | Docker Swarm control plane. | runs; not checked on a cluster |
+| 23 | [quilt-core-os](https://github.com/SuperInstance/quilt-core-os) | Immutable Ubuntu Core appliance. | design and drafts |
+| 24 | [quilt-k3s](https://github.com/SuperInstance/quilt-k3s) | K3s chaos testing framework. | the tool runs; no result recorded |
+| 25 | [quilt-nomad](https://github.com/SuperInstance/quilt-nomad) | HashiCorp Nomad control plane. | runs; not checked on a cluster |
+| 26 | [quilt-tutor](https://github.com/SuperInstance/quilt-tutor) | **Polyformalism:** Quilt in PLATO Tutor (1970). | essay, with untried source |
+| 27 | [quilt-pydantic-ai](https://github.com/SuperInstance/quilt-pydantic-ai) | **Polyformalism:** Quilt as a Pydantic-AI agent. | runs |
+| 28 | [quilt-mojo](https://github.com/SuperInstance/quilt-mojo) | **Polyformalism:** Quilt in Mojo. | essay, with a Python reference that runs |
+| 29 | [quilt-julia](https://github.com/SuperInstance/quilt-julia) | **Polyformalism:** Quilt in Julia. | essay |
+| 30 | [quilt-chapel](https://github.com/SuperInstance/quilt-chapel) | **Polyformalism:** Quilt in Chapel. | essay |
+| 31 | [quilt-cobol](https://github.com/SuperInstance/quilt-cobol) | **Polyformalism:** Quilt in COBOL. | essay |
+| 32 | [quilt-c](https://github.com/SuperInstance/quilt-c) | **Polyformalism:** Quilt in C. | runs |
+| 33 | [quilt-cpp](https://github.com/SuperInstance/quilt-cpp) | **Polyformalism:** Quilt in C++. | essay |
+| 34 | [quilt-csharp](https://github.com/SuperInstance/quilt-csharp) | **Polyformalism:** Quilt in C#. | essay |
+| 35 | [quilt-metal](https://github.com/SuperInstance/quilt-metal) | **Polyformalism:** Quilt in Metal. | essay |
+| 36 | [quilt-swift](https://github.com/SuperInstance/quilt-swift) | **Polyformalism:** Quilt in Swift. | essay |
+| 37 | [quilt-radio-orchestrator](https://github.com/SuperInstance/quilt-radio-orchestrator) | Fetalized-egg pattern. Bootstrap Quilt radio-theater sheets from a seed. | runs |
 
 Plus the [live workspace](https://superinstance.dev/workspace.html) with 30+ work-doing tool pages, and the [polyformalism page](https://superinstance.dev/polyformalism.html) that compares 12 languages, TypeScript included.
 

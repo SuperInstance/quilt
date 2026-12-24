@@ -81,7 +81,7 @@ inputs, continuity, surprise) stays with `reconcile()` in the other tiers.
 
 ## How it is tested
 
-- The 40 shared vectors and the golden chain, as unchanged copies from
+- The 43 shared vectors (and 8 texts) and the golden chain, as unchanged copies from
   quilt-rust. The test pins their SHA-256 and names the source commit.
 - Random documents against quilt-rust's Python port, with a new seed on every
   CI run. By hand:
