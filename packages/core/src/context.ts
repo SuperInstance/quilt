@@ -48,17 +48,28 @@
  *    trace and the time. The engine uses this for per-context
  *    memoization.
  *
- * 3. evalWhen IS A TINY DSL, NOT A FULL LANGUAGE
+ * 3. evalWhen SPEAKS THE SAME LANGUAGE AS FORMULAS
  *    The `when` expression in router rules and listener conditions
- *    is evaluated with `new Function('caller', expr)`. This gives
- *    us a familiar JS-like syntax without pulling in a parser. The
- *    security model is "trust the author of the sheet" — for
- *    untrusted sheets, use a proper expression language.
+ *    is one expression, read by expression.ts. It sees the caller and
+ *    the globals that a formula sees, but no cells.
  *
  * =====================================================================
  */
 
 import type { CallerContext, Cell, CellId, CellValue } from './types.js';
+import { compileExpression, UnsupportedFormulaError } from './expression.js';
+
+/**
+ * How formulas and conditions run: by the evaluator in expression.ts, or
+ * compiled to JavaScript with the host's permissions.
+ */
+export type FormulaMode = 'evaluator' | 'javascript';
+
+/** The message for a failed formula. It says what to do when JavaScript could have run it. */
+export function explain(err: unknown): string {
+  if (!(err instanceof UnsupportedFormulaError)) return err instanceof Error ? err.message : String(err);
+  return `${err.message}. If you trust this sheet, the engine option { formulas: 'javascript' } runs its formulas as JavaScript`;
+}
 
 /**
  * Build a default empty context. The engine fills in `trace` and
@@ -151,19 +162,18 @@ export function remember(cell: Cell, key: string, value: CellValue): void {
  *
  * How it works:
  *   1. The `caller` object is built from the relevant CallerContext fields.
- *   2. The expression is compiled with `new Function('caller', ...)`.
- *   3. Special syntax `X contains "Y"` is rewritten to `Array.isArray(X) && X.includes("Y")`.
- *
- * SECURITY: This executes arbitrary JS in the current process. In a
- * production deployment with untrusted sheets, replace this with a
- * proper expression parser (jsep, expr-eval, etc.) that restricts
- * the language.
+ *   2. Special syntax `X contains "Y"` is rewritten to `Array.isArray(X) && X.includes("Y")`.
+ *   3. The expression is evaluated, or compiled with `new Function` when
+ *      `mode` is 'javascript'.
  *
  * @param when - the expression to evaluate
  * @param ctx - the caller context
+ * @param mode - how to run the expression
  * @returns true if the expression evaluates truthy, false otherwise
+ * @throws UnsupportedFormulaError if only JavaScript could tell: a false
+ *   here would send the caller down the wrong route without a word
  */
-export function evalWhen(when: string, ctx: CallerContext): boolean {
+export function evalWhen(when: string, ctx: CallerContext, mode: FormulaMode = 'evaluator'): boolean {
   try {
     // Build a safe-ish scope from the context. We expose only the
     // routing-relevant fields so authors can't accidentally (or
@@ -188,10 +198,12 @@ export function evalWhen(when: string, ctx: CallerContext): boolean {
       /([\w.]+)\s+contains\s+"([^"]+)"/g,
       'Array.isArray($1) && $1.includes("$2")',
     );
+    if (mode === 'evaluator') return Boolean(compileExpression(expr)({ caller }));
     // eslint-disable-next-line no-new-func
     const fn = new Function('caller', `return (${expr});`);
     return Boolean(fn(caller));
   } catch (err) {
+    if (err instanceof UnsupportedFormulaError) throw err;
     // Be LOUD about rule typos. Previously this only logged behind
     // QUILT_DEBUG, so a syntactically invalid condition silently
     // evaluated to false — the rule just never matched and nobody

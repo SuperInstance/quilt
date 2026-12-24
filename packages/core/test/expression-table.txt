@@ -1,0 +1,320 @@
+1+2*3
+2**3**2
+(-2)**2
+-a**2
+a??1||2
+(a??1)||2
+1+'2'-1
+a%4 + -a%4
+a&3|4^1
+1<<5>>2>>>1
+~a
+'5'*'2'
+[]+{}
+[]+[]
+[1,2]+3
+null+1
+undefined+1
+true+true
+n==u
+n===u
+0==''
+'1'==1
+[1]==1
+NaN!=NaN
+'b'>'a'
+n>=0
+u>=0
+typeof a+typeof nope
+typeof null
+typeof xs.map(x=>x)
+typeof (x=>x)
+!a||!n
+a>5?'big':a>2?'mid':'small'
+o.x+o.y.z[2].q
+o.nope
+o.nope.deep
+o?.nope?.deep.x.y
+o.y?.z?.[1]
+n?.x.y.z()
+(n?.x).y
+n?.[a.b.c]
+s.nope?.(a.b.c)
+u?.()
+s[0]+s[-1]
+s.length
+s['length']
+s.toUpperCase().split(', ').reverse().join('-')
+s.replace('l','$&$&')
+s.replace(/l/g,'$&$&')
+s.replace(/(l+)(o)?/g,'[$1|$2|$3|$12|$`|$\'|$$]')
+s.replace(/(?<x>o)/,'<$<x>$<y>>')
+s.replace(/(o)/g,(m,g,i,all)=>m+i+all.length)
+s.replaceAll('l','L')
+s.replaceAll(/l/,'L')
+s.replaceAll(/l/g,'')
+s.replace(/$/,'!')
+s.replace(/(?:)/g,'-')
+s.split('')
+s.split(/[, ]+/)
+s.split(/(,)/)
+s.split('l',2)
+s.match(/l+/g)
+s.match(/(W)(o)/).index
+s.match(/(W)(o)/).length
+s.match('zz')
+[...s.matchAll(/o/g)].map(m=>m.index)
+s.search(/W/)
+/hello/i.test(s)
+/^\s*$/.test('')
+/[/]/.test('a/b')
+a/2/1
+/x/g.flags
+'1234567'.replace(/\B(?=(\d{3})+(?!\d))/g,',')
+/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test('a.b@c.de')
+s.charCodeAt(0)+String.fromCharCode(65,66)
+s.at(-1)+s.slice(-3)+s.substring(1,3)
+'ab'.repeat(3)+'x'.padStart(4,'ab')+'x'.padEnd(3)
+'ab'.repeat(-1)
+'a,b'.concat(1,null,[2])
+' x '.trim()+'|'
+xs.map(x=>x*2)
+xs.map((x,i)=>x*i)
+xs.map(x=>({x,y:x+1,'z w':1,[x+'k']:2,...o}))
+xs.filter(x=>x>2).length
+xs.reduce((a,b)=>a+b)
+xs.reduce((a,b)=>a+b,0)/xs.length
+[].reduce((a,b)=>a+b)
+[...xs].sort()
+[...xs].sort((a,b)=>b-a)
+ws.sort()
+ws.sort((a,b)=>a.localeCompare(b))
+[...xs,...ws,...s].length
+xs.indexOf(9)+xs.lastIndexOf(9)+xs.findIndex(x=>x==9)
+xs.includes(3)&&!xs.includes('3')
+xs.find(x=>x>100)
+xs.some(x=>x>8)&&xs.every(x=>x>0)
+xs.slice(1,3).concat([1],2,[[3]])
+[[1,[2]],[3]].flat()
+[[1,[2]],[3]].flat(Infinity)
+xs.flatMap(x=>[x,x])
+xs.join()
+xs.join('')
+[1,null,undefined,[2,3]].join('-')
+[1,2,3].at(-1)
+Array.from({length:3},(_, i)=>i*i)
+Array.from('abc')
+Array.from({length:2})
+Array.from(new Set([1,1,2]))
+Array(3).fill(0)
+new Array(3).fill(1).map((x,i)=>i)
+Array.isArray(xs)
+Array.of(1,2)
+Array.of(7)
+[...new Set(ws.concat(ws))].length
+new Set([1,2]).size
+new Set([1]).has(1)
+new Map([['a',1]]).get('a')
+[...new Map([['a',1]]).entries()]
+Object.keys(o)
+Object.values({b:1,a:2})
+Object.entries({b:1,a:2}).map(([k,v])=>k+v)
+Object.fromEntries([['x',1],['y',2]])
+Object.entries(o).filter(([k])=>k!='x').length
+(({x,y:{z:[p,,q]},w=5,...r})=>[x,p,q,w,r])({x:1,y:{z:[1,2,3]},m:4})
+((a,b=a+1,...c)=>[a,b,c])(1)
+((a,b=a+1,...c)=>[a,b,c])(1,2,3,4)
+((a=a)=>a)()
+((...[x,y])=>x+y)(1,2)
+(([a,...b])=>b)([1,2,3])
+(f=>f(f,5))((f,n)=>n<2?1:n*f(f,n-1))
+(x=>y=>z=>x+y+z)(1)(2)(3)
+Math.max(...xs)
+Math.max()
+Math.PI
+Math.hypot(3,4)
+Math.round(-0.5)
+xs.map(Math.sqrt)
+xs.map(String)
+['1','2','3'].map(Number)
+['1','2','3'].map(parseInt)
+[0,1,'',2].filter(Boolean)
+Math.foo
+Math.foo()
+JSON.stringify(o)
+JSON.stringify(o,null,2)
+JSON.stringify(o,['x'])
+JSON.stringify([1,2],(k,v)=>k==='0'?9:v)
+JSON.stringify(u)
+JSON.parse('{"a":[1,2]}').a[1]
+JSON.parse('nope')
+JSON.parse('[1,2]',(k,v)=>typeof v=='number'?v+1:v)
+(1234.567).toFixed(1)
+1..toString()
+(255).toString(16).padStart(4,'0')
+(0.1+0.2).toPrecision(3)
+(1234567.891).toLocaleString()
+(5).toFixed(200)
+new Date(0).toISOString()
+new Date('2024-02-30T00:00:00Z').getTime()
+new Date(2020,1,3).getMonth()
+new Date(0)
+new Date(NaN).toISOString()
+new Date(5)-new Date(2)
+new Date(0)+''
+`${new Date(0).getTime()}`
+Date.UTC(2020,1)
+Date.parse('2020-01-01')
+typeof Date()
+typeof Date.now()
+new Date() instanceof Date
+xs instanceof Array
+o instanceof Object
+parseInt('12px')+parseFloat('1.5e1x')
+isNaN('x')&&isFinite('5')
+Number('')+Number(null)
+Number(u)
+Number.isInteger(5.0)
+Number.MAX_SAFE_INTEGER
+String(null)+String([1,[2]])+String({})
+Boolean('')
+encodeURIComponent('a b&c')
+`a${a}b${`n${b}`}c`
+`${{a:1}.a}`
+`line\n\t\u0041\x41\u{1F600}`
+"it's"+'"q"'
+'\0'.length
+0x1F+0b11+0o17+1e3+.5+5.+1_000
+'x' in o
+'nope' in o
+'x' in s
+1 in xs
+{a:1}
+{a:1,b:{c:2}}
+{}
+{a,b,s}
+{1:2,'k':3}
+[]
+[1,]
+[[]]
+(a)
+((a))
+caller.identity.tags.includes('premium')
+caller.metadata?.text||''
+caller.row==='3'
+caller&&caller.identity&&caller.identity.tags.length>1
+nope
+nope.x
+a.b.c
+a()
+o.x()
+s.foo()
+xs.foo
+xs.foo()
+o['x']
+o[u]
+xs['0']
+xs[1.5]
+xs[-1]
+[1,2,3][1]
+[a,b][+t]
+abs(b)+min(1,2)+max(1,2,3)+clamp(5,0,3)
+max(...xs)
+min()
+xs.map(abs)
+cells['a.b']*2
+cells["nope"]
+cells['xs'].length
+cells['xs'].map(x=>x+1)
+cells.xs[0]
+1<2<3
+3>2>1
+/*c*/a/*d*/+1
+a
++b
+a ? /* x */ b : s
+xs.length>3&&'yes'
+xs.toString()
+o.toString()
+[1,[2,3]].toString()
+(true).toString()
+xs.reverse()
+[3,1,2].toSorted()
+[3,1,2].toReversed()
+[1,2,3].with(1,9)
+[1,2,3,4].toSpliced(1,2,9)
+[...xs.keys()]
+[...xs.entries()]
+xs.findLast(x=>x>3)
+'a-b_c'.split(/[-_]/)
+'abc'.localeCompare('abd')
+'ß'.toUpperCase()
+'İ'.toLowerCase().length
+"\'"
+s.normalize('NFD')
+s.indexOf('o',5)
+s.lastIndexOf('o')
+s.startsWith('He')&&s.endsWith('ld')
+s.codePointAt(1)
+{a:1}.a
+{a:1}['a']
+{a:1,a:2}
+{...null}
+{...'ab'}
+{...xs}
+[...n]
+[...5]
+[...o]
+Math.max(...5)
+((x)=>x)()
+(()=>({}))()
+(x=>x)(...xs)
+null?.a
+''?.length
+0?.toFixed(1)
+a?.toFixed(1)
+a?.5:1
+s?.length
+s?.["length"]
+s?.at?.(0)
+o.x?.y?.()
+o?.y.z?.at(0)
+!0===true
+- - a
+-(-a)
++-+a
+typeof typeof a
+!!a
+2**-1
+(2**-1)
+a in xs
+a<b==b>a
+a==7&&b<0||t
+a&&b&&n
+n||u||0
+n??u??0
+1&&(n??5)
+s.toLocaleUpperCase()
+xs.at(1.7)
+'abc'[1]
+'x'<1
+[2]>1
+'10'<'9'
+10<9
+isNaN(undefined)
+Infinity-Infinity
+0/0
+1/0
+-1/0
+-0
+[-0].includes(0)
+1/(-0)
+5%0
+-5%5
+2**0.5
+2**1024
+0.1+0.2
+9007199254740993
+1e400
+0.1*3
+1/3

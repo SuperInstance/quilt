@@ -75,7 +75,8 @@ console.log((await engine.get('message')).data); // "Hello, Quilt"
 `get()` is async and returns a **CellValue** — `{ data, status, … }` —
 never the raw value. The full walkthrough lives in the
 [quick start guide](./docs/guide/quick-start.md) — that is the one
-canonical on-ramp.
+canonical on-ramp. What a formula can say is on
+[one page](./docs/formulas.md).
 
 **In a browser (no install):**
 
@@ -306,7 +307,7 @@ What each one *is* today, gone through on 24 December 2026. An essay can be the 
 | 9 | [quilt-vision](https://github.com/SuperInstance/quilt-vision) | Vision cells: object detection, OCR. | design; the demo is a mock |
 | 10 | [quilt-zk](https://github.com/SuperInstance/quilt-zk) | Zero-knowledge cells. | sketch; nothing is zero-knowledge yet |
 | 11 | [quilt-flow](https://github.com/SuperInstance/quilt-flow) | Cells as nodes and wires, laid out and exported as a sheet. | runs; no drag and drop yet |
-| 12 | [quilt-cloudflare](https://github.com/SuperInstance/quilt-cloudflare) | Cloudflare Workers runtime. | value cells run; formulas do not on Workers |
+| 12 | [quilt-cloudflare](https://github.com/SuperInstance/quilt-cloudflare) | Cloudflare Workers runtime. | values, formulas and router rules run; programs do not on Workers |
 | 13 | [quilt-ai](https://github.com/SuperInstance/quilt-ai) | AI cell kinds. 4 providers. | runs |
 | 14 | [quilt-evolve](https://github.com/SuperInstance/quilt-evolve) | Self-evolving cells. RLAIF. | runs |
 | 15 | [quilt-codespace](https://github.com/SuperInstance/quilt-codespace) | GitHub Codespaces runtime. | the HTTP store runs; no formulas yet |

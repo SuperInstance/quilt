@@ -56,7 +56,7 @@
  */
 
 import type { Cell, CellValue, CallerContext, CellId } from '../types.js';
-import { evalWhen } from '../context.js';
+import { evalWhen, explain, type FormulaMode } from '../context.js';
 import type { ProgramRuntime } from './program.js';
 
 /**
@@ -80,13 +80,21 @@ export async function evaluateRouter(
   ctx: CallerContext,
   input: unknown,
   runtime: ProgramRuntime,
+  mode: FormulaMode = 'evaluator',
 ): Promise<CellValue> {
   if (!cell.def.rules?.length) {
     return { data: undefined, status: 'error', error: { message: 'router cell has no rules' } };
   }
 
   for (const rule of cell.def.rules) {
-    if (evalWhen(rule.when, ctx)) {
+    let matches: boolean;
+    try {
+      matches = evalWhen(rule.when, ctx, mode);
+    } catch (err) {
+      // Nobody knows if this rule matches, so the next one may be wrong.
+      return { data: undefined, status: 'error', error: { message: `rule \`${rule.when}\`: ${explain(err)}` } };
+    }
+    if (matches) {
       // Rule matched — dispatch on route type
       // Pass the caller's context through to the delegated cell.
       // Previously runtime.call dropped it, so every caller shared one

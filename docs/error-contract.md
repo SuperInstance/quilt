@@ -25,7 +25,9 @@ The message is identical on both sides — only the delivery differs.
   instead of unwinding every caller with an exception. Evaluation
   failures inside cells follow the same rule: they come back as
   CellValues with `status: 'error'`, not as throws. That includes formulas
-  that depend on each other in a circle: `circular reference: a -> b -> a`.
+  that depend on each other in a circle: `circular reference: a -> b -> a`,
+  and a formula or a router rule that uses something
+  [formulas do not have](./formulas.md#what-is-not).
 - **Writes are imperative and addressed.** A `set` or `push` to a
   missing cell is a programming error by the caller, with no graph to
   absorb it — so it throws, loudly and immediately.

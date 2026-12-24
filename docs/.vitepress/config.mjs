@@ -26,6 +26,7 @@ export default defineConfig({
         { text: 'Introduction', link: '/guide/' },
         { text: 'Quick start', link: '/guide/quick-start' },
         { text: 'Cell kinds', link: '/guide/cell-kinds' },
+        { text: 'Formulas', link: '/formulas' },
         { text: 'Federation', link: '/guide/federation' },
         { text: 'Deployment', link: '/guide/deployment' },
       ],

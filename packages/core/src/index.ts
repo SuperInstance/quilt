@@ -45,6 +45,16 @@ export type { EngineOptions } from './engine.js';
 export {
   emptyContext, extendContext, contextKey, evalWhen,
 } from './context.js';
+export type { FormulaMode } from './context.js';
+
+// =====================================================================
+//  EXPRESSIONS — the language of formulas and conditions
+// =====================================================================
+
+export {
+  compileExpression, FORMULA_HELPERS, UnsupportedFormulaError,
+  type CompiledExpression, type Scope,
+} from './expression.js';
 
 // =====================================================================
 //  PARSER — YAML loading and saving

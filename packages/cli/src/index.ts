@@ -46,6 +46,10 @@ COMMANDS:
     --run-id <id>              Provide run_id for templating
   help                         Show this help
 
+OPTIONS, after the arguments of a command that runs a sheet:
+  --formulas=javascript        Run formulas as JavaScript with your permissions.
+                               Only for a sheet you trust.
+
 EXAMPLES:
   quilt init my-autopilot
   quilt run examples/boat-autopilot/sheet.yaml
@@ -95,7 +99,8 @@ async function loadSheet(path: string): Promise<{ engine: QuiltEngine; sheet: Sh
   const abs = resolve(path);
   const source = await readFile(abs, 'utf8');
   const sheet = parseSheet(source);
-  const engine = new QuiltEngine(sheet.id);
+  const formulas = process.argv.includes('--formulas=javascript') ? 'javascript' : 'evaluator';
+  const engine = new QuiltEngine(sheet.id, { formulas });
   engine.loadSheet(sheet);
   return { engine, sheet };
 }

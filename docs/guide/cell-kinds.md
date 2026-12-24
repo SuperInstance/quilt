@@ -37,6 +37,8 @@ Ternaries and function calls work:
 expr: "count > 0 ? sum/count : 0"
 ```
 
+So do lists, templates, dates and more. [Formulas](../formulas.md) has all of it on one page.
+
 ## 3. api
 
 An outbound HTTP call. Every response becomes the cell's value.

@@ -32,7 +32,8 @@ We aim to:
 
 Quilt evaluates cells. Cells can be:
 - **Data** (`value`) — never executed
-- **Code** (`formula`, `program`, and the `when` and `condition` expressions of routers and listeners) — compiled to JavaScript and run in the host process, with everything that process can do. There is no sandbox in the TypeScript engine.
+- **Expressions** (`formula`, and the `when` and `condition` expressions of routers and listeners) — worked out by the engine. They reach the cells, the caller and a list of globals ([docs/formulas.md](docs/formulas.md)), and their work is bounded. With the engine option `formulas: 'javascript'` they are code, like a program.
+- **Code** (`program`) — JavaScript that runs in the host process, with everything that process can do. There is no sandbox in the TypeScript engine.
 - **Trusted** (`api`, `sensor`, `io`, `ai`) — these make network calls or invoke external services
 
 Never load a sheet from an untrusted source without reviewing every cell. The `quilt validate <file>` command checks the structural schema; it does not check that the contents of `formula`, `program`, `router`, `listener`, `api`, or `io` cells are safe.
