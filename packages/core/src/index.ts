@@ -71,3 +71,13 @@ export { evaluateAI, type AIKind, type AICellConfig, type AIEngineLike } from '.
 // =====================================================================
 
 export { Gesture, headingAlignment, gestureDistance, type Point } from './gesture.js';
+
+// =====================================================================
+//  CANONICAL JSON — hashes that match the other Quilt tiers
+// =====================================================================
+
+export {
+  canonicalJson, canonicalHash, parseLossless, float, sha256Hex, JsonFloat, CanonicalJsonError,
+  type CanonicalValue,
+} from './canonical.js';
+export { verifyLedger, type LedgerAudit } from './ledger.js';
