@@ -31,11 +31,11 @@ We aim to:
 ## Sandboxing and trust model
 
 Quilt evaluates cells. Cells can be:
-- **Pure** (`value`, `formula`) — safe by construction
-- **Sandboxed** (`program` in TS uses `new Function` with a restricted scope) — limited risk
+- **Data** (`value`) — never executed
+- **Code** (`formula`, `program`, and the `when` and `condition` expressions of routers and listeners) — compiled to JavaScript and run in the host process, with everything that process can do. There is no sandbox in the TypeScript engine.
 - **Trusted** (`api`, `sensor`, `io`, `ai`) — these make network calls or invoke external services
 
-Never load a sheet from an untrusted source without reviewing every cell. The `quilt validate <file>` command checks the structural schema; it does not check that the contents of `program`, `api`, or `io` cells are safe.
+Never load a sheet from an untrusted source without reviewing every cell. The `quilt validate <file>` command checks the structural schema; it does not check that the contents of `formula`, `program`, `router`, `listener`, `api`, or `io` cells are safe.
 
 ## Out of scope
 

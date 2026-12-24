@@ -18,6 +18,10 @@ shell history while it's running.
 npm install @superinstance/quilt-tui @superinstance/quilt-core
 ```
 
+Not on npm yet? Then run it from the repository: clone
+https://github.com/SuperInstance/quilt, `npm ci && npm run build`, then
+`npx quilt-tui`.
+
 ## Use
 
 ```sh

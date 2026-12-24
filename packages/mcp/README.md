@@ -8,6 +8,9 @@
 npm install @superinstance/quilt-mcp
 ```
 
+Not on npm yet? Then run it from the repository: clone
+https://github.com/SuperInstance/quilt, `npm ci && npm run build`.
+
 This package is a library. It wraps a `QuiltEngine` from
 `@superinstance/quilt-core` in an MCP server using
 `@modelcontextprotocol/sdk`:

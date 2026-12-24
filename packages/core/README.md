@@ -34,6 +34,11 @@ console.log((await engine.get('message')).data); // "Hello, Quilt"
   `'ready' | 'pending' | 'stale' | 'error'`.
 - Formulas reference other cells by bare id and recompute when their
   inputs change.
+- Formulas are JavaScript and run in your process. They are not a sandbox:
+  load only sheets you trust.
+- `canonicalHash(value)` gives the SHA-256 that the Rust and Python tiers
+  give for the same data, and `verifyLedger(text)` checks a hash chain they
+  wrote: `docs/canonical-json.md` in the repo.
 - The error contract (reads return error values, writes throw) is
   documented in the repo: `docs/error-contract.md`.
 

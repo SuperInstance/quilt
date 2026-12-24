@@ -20,7 +20,7 @@ This document describes Quilt's security model: what we trust, what we don't, an
 
 The author of a sheet is trusted. The author defines the cells, what they call, what they connect to. If the author is malicious, the sheet is malicious.
 
-Anything that calls into the sheet (via the engine, via MCP, via the CLI) is treated as untrusted input. The engine validates context, never executes user code directly, and treats cell values as data.
+Anything that calls into the sheet (via the engine, via MCP, via the CLI) is treated as untrusted input. The engine treats cell values, inputs and caller context as data and does not execute them. It does execute the sheet: formulas, programs, and router and listener conditions are JavaScript that runs in the host process.
 
 ## What's safe to do today
 
@@ -51,7 +51,7 @@ Anything that calls into the sheet (via the engine, via MCP, via the CLI) is tre
 | Caller context | ✅ done | Every call carries context |
 | Type checking | ❌ not yet | Cell types are documented but not enforced |
 | Capability-based permissions | ❌ not yet | `CellDef.permissions` is declared but ignored |
-| WASM sandbox for program cells | ❌ not yet | Program cells run in the host process |
+| WASM sandbox for program cells | ❌ not yet | Program cells, formulas and conditions run in the host process |
 | HTTP auth for MCP | ❌ not yet | stdio only for now |
 | Rate limiting | ❌ not yet | Caller has to implement |
 | Audit log | ⚠️ partial | `getTraces()` gives recent evaluations |
@@ -92,7 +92,7 @@ Before loading a sheet from an untrusted source:
 
 1. **Read the YAML** — make sure it doesn't do anything you don't expect
 2. **Check the `endpoint` fields** — make sure it doesn't call unknown APIs
-3. **Check the `code` fields** — make sure program cells don't do dangerous things
+3. **Check the `code`, `expr`, `when` and `condition` fields** — all four are code; make sure they don't do dangerous things
 4. **Run in a sandboxed environment first** — test in a container or VM
 
 ## Future work
