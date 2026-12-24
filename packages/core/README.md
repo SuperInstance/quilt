@@ -34,8 +34,12 @@ console.log((await engine.get('message')).data); // "Hello, Quilt"
   `'ready' | 'pending' | 'stale' | 'error'`.
 - Formulas reference other cells by bare id and recompute when their
   inputs change.
-- Formulas are JavaScript and run in your process. They are not a sandbox:
-  load only sheets you trust.
+- A formula is one JavaScript expression, worked out by the engine without
+  turning text into code. It reaches cells, the caller and a list of globals:
+  `docs/formulas.md` in the repo. `{ formulas: 'javascript' }` as the second
+  argument of `QuiltEngine` compiles them to JavaScript instead.
+- Program cells are JavaScript and run in your process with its permissions.
+  They are not a sandbox: load only sheets you trust.
 - `canonicalHash(value)` gives the SHA-256 that the Rust and Python tiers
   give for the same data, and `verifyLedger(text)` checks a hash chain they
   wrote: `docs/canonical-json.md` in the repo.

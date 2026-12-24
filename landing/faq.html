@@ -306,7 +306,7 @@ cells:
     <details class="qa">
       <summary>What about formula injection?</summary>
       <div class="answer">
-        <p>Formulas are <code>new Function()</code> with the cells in scope. If a user can edit a formula, they can run arbitrary JavaScript. The same is true of Excel macros. Don't let untrusted users edit formulas in a shared sheet.</p>
+        <p>In quilt-core the engine works formulas out itself, and they reach only cells, the caller and a list of globals. <code>program</code> cells are different: they are JavaScript with your process's permissions, like Excel macros. So are formulas in the demos on this site, in Quilt Live, and in an engine with the option <code>formulas: 'javascript'</code>. Don't let untrusted users edit those in a shared sheet.</p>
       </div>
     </details>
   </section>

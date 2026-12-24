@@ -5,6 +5,12 @@ TypeScript runtime. The Rust port is naturally fast (compiled
 native code, no JIT warmup), but the TS port runs on V8 and has
 a different performance profile.
 
+> Written for v0.2.0, when every formula was compiled with `new Function`.
+> Today the engine works formulas out itself and reads each one once
+> ([formulas](./formulas.md)). It builds closures, not the bytecode sketched
+> below. With the option `formulas: 'javascript'`, formulas are still compiled
+> as described here, now once per cell.
+
 ## The numbers we care about
 
 For an MCP server handling 1000 calls/sec:

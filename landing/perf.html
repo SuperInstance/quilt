@@ -462,8 +462,8 @@ footer { padding: 40px 24px; text-align: center; color: var(--text-faint); borde
     </div>
 
     <div class="take">
-      <strong>2. The TS engine uses `new Function()` for every formula.</strong>
-      <p>This is fast enough (microseconds) but not free. A future version will cache compiled formulas by their AST hash.</p>
+      <strong>2. The TS engine works formulas out itself.</strong>
+      <p>It reads each formula once and keeps it. That is quick for short formulas and slower than compiled JavaScript for formulas that walk long lists. This page still uses `new Function()`.</p>
     </div>
 
     <div class="take">
