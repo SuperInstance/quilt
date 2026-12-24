@@ -44,8 +44,9 @@
  *
  * 2. CACHE KEY = HASH OF RELEVANT FIELDS
  *    Same cell + same context → same cached value. The key is built
- *    from row, column, caller, identity, and tags. The engine uses
- *    this for per-context memoization.
+ *    from everything a cell can read about its caller, except the
+ *    trace and the time. The engine uses this for per-context
+ *    memoization.
  *
  * 3. evalWhen IS A TINY DSL, NOT A FULL LANGUAGE
  *    The `when` expression in router rules and listener conditions
@@ -57,7 +58,7 @@
  * =====================================================================
  */
 
-import type { CallerContext, CellId } from './types.js';
+import type { CallerContext, Cell, CellId, CellValue } from './types.js';
 
 /**
  * Build a default empty context. The engine fills in `trace` and
@@ -101,22 +102,43 @@ export function extendContext(
 
 /**
  * A stable cache key for caller-aware memoization. Same cell, same
- * context (by relevant fields) → same cached value.
+ * context → same cached value.
  *
- * Fields included: row, column, caller, identity.id, identity.tags.
- * Fields excluded: metadata (too volatile), timestamp (always new).
+ * Everything a formula or a program can read about its caller is in it,
+ * because one caller's answer must never reach another. Only `trace` and
+ * `timestamp` are left out: they differ on every call.
  *
- * The `<default>` sentinel is used when no relevant fields are set,
- * so that "no context" calls still cache.
+ * Metadata that cannot be written down (it contains itself, or a bigint)
+ * gives a key that nothing else will ever match, so the answer is not shared.
+ *
+ * The `<default>` sentinel is used when no field is set, so that "no
+ * context" calls still cache.
  */
 export function contextKey(ctx: CallerContext): string {
-  const parts: string[] = [];
-  if (ctx.row !== undefined) parts.push(`r:${String(ctx.row)}`);
-  if (ctx.column !== undefined) parts.push(`c:${String(ctx.column)}`);
-  if (ctx.caller) parts.push(`f:${ctx.caller}`);
-  if (ctx.identity?.id) parts.push(`i:${ctx.identity.id}`);
-  if (ctx.identity?.tags?.length) parts.push(`t:${ctx.identity.tags.sort().join(',')}`);
-  return parts.join('|') || '<default>';
+  const { row, column, sheet, caller, identity, metadata } = ctx;
+  const tags = identity?.tags && [...identity.tags].sort();
+  const parts = Object.entries({ row, column, sheet, caller, identity: identity && { ...identity, tags }, metadata })
+    .filter(([, v]) => v !== undefined);
+  if (parts.length === 0) return '<default>';
+  try {
+    return stableJson(Object.fromEntries(parts));
+  } catch {
+    return `<unshared ${++unshared}>`;
+  }
+}
+let unshared = 0;
+
+/** How many callers' answers a cell keeps. The oldest goes first. */
+const MAX_CONTEXTS = 1000;
+
+/** Keep a cell's answer for the callers that `key` stands for. */
+export function remember(cell: Cell, key: string, value: CellValue): void {
+  cell.contextCache.set(key, value);
+  if (cell.contextCache.size > MAX_CONTEXTS) {
+    const oldest = cell.contextCache.keys().next().value!;
+    cell.contextCache.delete(oldest);
+    cell.readVersionCache?.delete(oldest);
+  }
 }
 
 /**
@@ -199,4 +221,9 @@ export function callKey(ctx: CallerContext, input: unknown): string {
   const base = contextKey(ctx);
   if (input === undefined) return base;
   return `${base}|in:${stableJson(input)}`;
+}
+
+/** Is QUILT_DEBUG set? False in a browser, where there is no `process`. */
+export function debugEnabled(): boolean {
+  return Boolean(globalThis.process?.env?.QUILT_DEBUG);
 }

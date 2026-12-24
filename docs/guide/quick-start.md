@@ -8,8 +8,7 @@ Five minutes from zero to a running cell graph.
 npm install @superinstance/quilt-core
 ```
 
-This installs the latest published release (**0.3.3**). The repository
-carries 0.3.4, which will be the next publish. Node >= 22.
+This installs the latest published release. Node >= 22.
 
 (Or `@superinstance/quilt-sdk` if you only need the federation primitives.)
 
@@ -61,12 +60,13 @@ input, watch the formula move — is the whole reactive model in miniature.
 
 ```html
 <script type="module">
-  import { QuiltEngine } from 'https://cdn.jsdelivr.net/npm/@superinstance/quilt-core@0.3.3/dist/index.js';
+  import { QuiltEngine } from 'https://cdn.jsdelivr.net/npm/@superinstance/quilt-core@0.3.3/+esm';
   // ...
 </script>
 ```
 
-(Pin the version that exists. There is no 0.6.0.)
+(Pin the version that exists. There is no 0.6.0. And keep the `/+esm`: the
+plain `dist/index.js` imports `yaml` by name, which a browser cannot find.)
 
 ## Pick a runtime
 

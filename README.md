@@ -7,21 +7,22 @@
 </p>
 
 <p align="center">
-  <a href="#the-point">The point</a> •
-  <a href="#the-philosophy">Philosophy</a> •
-  <a href="#the-architecture">Architecture</a> •
-  <a href="#concrete-proof">Concrete proof</a> •
-  <a href="#the-repos">The repos</a> •
-  <a href="#getting-started">Get started</a> •
-  <a href="#why-you-should-care">Why care</a>
+  <a href="#-the-point">The point</a> •
+  <a href="#-getting-started">Get started</a> •
+  <a href="#-the-philosophy">Philosophy</a> •
+  <a href="#-the-architecture">Architecture</a> •
+  <a href="#-concrete-proof">Concrete proof</a> •
+  <a href="#-one-hash-many-languages">One hash</a> •
+  <a href="#-the-repos">The repos</a> •
+  <a href="#-why-you-should-care">Why care</a>
 </p>
 
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
-[![version](https://img.shields.io/badge/version-0.3.4-orange.svg)](./packages/core/package.json)
+[![npm](https://img.shields.io/npm/v/@superinstance/quilt-core.svg?color=orange)](https://www.npmjs.com/package/@superinstance/quilt-core)
+[![ci](https://github.com/SuperInstance/quilt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SuperInstance/quilt/actions/workflows/ci.yml)
 [![node](https://img.shields.io/badge/node-%3E%3D22-green.svg)](./packages/core/package.json)
-[![tests](https://img.shields.io/badge/tests-165-brightgreen.svg)](#)
-[![repos](https://img.shields.io/badge/repos-37-blue.svg)](#)
-[![platform](https://img.shields.io/badge/platform-cloud%20%7C%20workstation%20%7C%20esp32-blue.svg)](#)
+[![repos](https://img.shields.io/badge/repos-37-blue.svg)](#-the-repos)
+[![platform](https://img.shields.io/badge/platform-cloud%20%7C%20workstation%20%7C%20esp32-blue.svg)](#-the-repos)
 [![discussions](https://img.shields.io/badge/discussions-welcome-brightgreen.svg)](https://github.com/SuperInstance/quilt/discussions)
 
 ---
@@ -30,9 +31,85 @@
 
 You're building software. Some of it is a web app, some is an embedded sensor, some is a data pipeline, some is an LLM agent, some is a control plane for a fleet of edge devices. Each one has a different framework, a different language, a different deployment story. Each one breaks in different ways. Each one has a different way of testing, observing, and evolving.
 
-Quilt is one model that fits all of them. A **cell** is a value, a formula, a listener, an API call, an AI call, a sensor, a router, a program, or a vector store. A **sheet** is a JSON document of cells with dependencies. An **engine** evaluates the sheet reactively — when a cell changes, every cell that depends on it is recomputed. The same model runs in the browser, on a server, on a Cloudflare Worker, on a Raspberry Pi, on a Jetson, on an ESP32.
+Quilt is one model that fits all of them. A **cell** is a value, a formula, a listener, an API call, an AI call, a sensor, a router, a program, or an I/O port. A **sheet** is a JSON document of cells with dependencies. An **engine** evaluates the sheet reactively — when a cell changes, every cell that depends on it is recomputed. The same model runs in the browser, on a server, on a Cloudflare Worker, on a Raspberry Pi, on a Jetson, on an ESP32.
 
 If you've ever wished your entire software system could be a single reactive spreadsheet, Quilt is for you.
+
+## ✦ Getting started
+
+**In Node:**
+
+```bash
+npm install @superinstance/quilt-core
+```
+
+This installs the latest published release. The repository can be ahead of
+it; anything below that is not on npm yet says so. Node >= 22.
+
+```ts
+import { QuiltEngine, parseSheet } from '@superinstance/quilt-core';
+
+const engine = new QuiltEngine('hello');
+engine.loadSheet(parseSheet(`
+id: hello
+cells:
+  - id: greeting
+    kind: value
+    value: "Hello, "
+  - id: name
+    kind: value
+    value: "world"
+  - id: message
+    kind: formula
+    expr: "greeting + name"
+`));
+
+const result = await engine.get('message');
+console.log(result.data);   // "Hello, world"
+console.log(result.status); // "ready"
+
+await engine.set('name', 'Quilt');
+console.log((await engine.get('message')).data); // "Hello, Quilt"
+```
+
+`get()` is async and returns a **CellValue** — `{ data, status, … }` —
+never the raw value. The full walkthrough lives in the
+[quick start guide](./docs/guide/quick-start.md) — that is the one
+canonical on-ramp.
+
+**In a browser (no install):**
+
+```html
+<script type="module">
+  import { QuiltEngine } from 'https://cdn.jsdelivr.net/npm/@superinstance/quilt-core@0.3.3/+esm';
+  // ...
+</script>
+```
+
+(Pin the version that exists. There is no 0.6.0. And keep the `/+esm`: the
+plain `dist/index.js` imports `yaml` by name, which a browser cannot find.)
+
+[Or try the live playground →](https://superinstance.dev/playground.html)
+
+**From this repository**, for the command line, the terminal UI and the MCP
+server, which are not on npm yet:
+
+```bash
+git clone https://github.com/SuperInstance/quilt.git && cd quilt
+npm ci && npm run build
+npx quilt run examples/boat-autopilot/sheet.yaml
+npm test
+```
+
+`npm test` runs three suites: `core` with Vitest, `sdk` and `tui` with Node's
+own test runner. Each prints its own count.
+
+**On other tiers:** the Cloudflare runtime lives in
+[quilt-cloudflare](https://github.com/SuperInstance/quilt-cloudflare);
+see [quilt-codespace](https://github.com/SuperInstance/quilt-codespace),
+[quilt-jetson](https://github.com/SuperInstance/quilt-jetson), and
+[quilt-esp32](https://github.com/SuperInstance/quilt-esp32) for
+Codespaces, Jetson, and ESP32.
 
 ## ✦ The philosophy
 
@@ -71,11 +148,11 @@ The implication: your entire system is a JSON document. The cells describe the d
        └─────────────┘        └─────────────┘        └─────────────┘
 ```
 
-The same sheet. The same engine. Different runtimes. That's the entire point.
+The same sheet. The same model. Different runtimes. That's the entire point.
 
 ## ✦ The architecture
 
-Quilt is an **ecosystem of linked repos** (37 listed below) organized in 6 layers:
+Quilt is an **ecosystem of linked repos** (37 listed below) organized in 8 layers:
 
 ```
                     ╔═══════════════════════════╗
@@ -99,7 +176,7 @@ Quilt is an **ecosystem of linked repos** (37 listed below) organized in 6 layer
 
 The first three layers (L1-L3) are the foundation. The next three (L4-L6) are the value-add. The top two (L7-L8) are the experience.
 
-Every repo at every layer cross-references the others. Every repo has the same engineering bar: Apache 2.0 license, GitHub Actions CI, CODEOWNERS, SECURITY.md, Dependabot, ESLint.
+The repos cross-reference each other, and the engineering bar they aim for is the same (not all of them meet it yet): Apache 2.0 license, GitHub Actions CI, CODEOWNERS, SECURITY.md, Dependabot, ESLint.
 
 ## ✦ Concrete proof
 
@@ -159,19 +236,19 @@ Type "Track my expenses with food, transport, and income". z.ai generates the sh
 
 **3. A reflex engine in your browser:**
 
-A reflex engine that learns to respond to "list containers" in <50ms without an LLM. After enough uses, it never needs the LLM.
+A reflex engine that learns to respond to "list containers" without an LLM, with <50ms as the target. A request that closely matches a stored reflex skips the LLM.
 
 [Try Pincher →](https://superinstance.dev/pincher.html)
 
 **4. A multi-instance fleet with federation:**
 
-Watch cells propagate across 4 simulated instances with simulated network latency.
+Watch a signal propagate across simulated instances, in one page.
 
 [Try Federation →](https://superinstance.dev/federation.html)
 
-**5. Chaos engineering on K3s:**
+**5. Chaos engineering, K3s style:**
 
-Run 5 failure scenarios (node down, network partition, disk full, API down, etcd down) with Kimi-designed recovery thresholds.
+Run 5 failure scenarios (node down, network partition, disk full, API down, etcd down) on a simulated cluster with Kimi-designed recovery thresholds.
 
 [Try Chaos test →](https://superinstance.dev/chaos-test.html)
 
@@ -180,6 +257,37 @@ Run 5 failure scenarios (node down, network partition, disk full, API down, etcd
 Visualize any Quilt sheet as a dependency graph. Click any node to inspect.
 
 [Try Inspector →](https://superinstance.dev/inspector.html)
+
+## ✦ One hash, many languages
+
+If two tiers hold the same data, they should be able to prove it. The rule is
+small: write the data as one exact string of JSON, then take its SHA-256.
+
+```ts
+import { canonicalHash, canonicalJson, float } from '@superinstance/quilt-core';
+
+const reading = { cell: 'bilge.level', cm: float(40) };
+console.log(canonicalJson(reading)); // {"cell":"bilge.level","cm":40.0}
+console.log(canonicalHash(reading)); // 67c99fc8…
+```
+
+(Newer than npm 0.3.3: use this repository, or the next release.)
+
+What is checked today:
+
+| Tier | Same 40 vectors | Same ledger chain | Checked in CI |
+|---|---|---|---|
+| Rust ([quilt-rust](https://github.com/SuperInstance/quilt-rust)) | yes | yes | yes, in quilt-rust |
+| TypeScript (here) | yes | yes, verify only | yes, here |
+| Python (in quilt-rust) | yes | yes | random documents against TypeScript, here |
+| Go (in quilt-rust) | yes | no, it has its own | no, run by hand |
+
+[quilt-c](https://github.com/SuperInstance/quilt-c),
+[quilt-verilog](https://github.com/SuperInstance/quilt-verilog) and
+[quf-vhdl](https://github.com/SuperInstance/quf-vhdl) carry the cell model in
+their own forms and do not take part in this hash. The rules, the JavaScript
+traps, and why this is not RFC 8785 are in
+[canonical JSON](./docs/canonical-json.md).
 
 ## ✦ The repos
 
@@ -223,71 +331,9 @@ Visualize any Quilt sheet as a dependency graph. Click any node to inspect.
 | 36 | [quilt-swift](https://github.com/SuperInstance/quilt-swift) | **Polyformalism:** Quilt in Swift. |
 | 37 | [quilt-radio-orchestrator](https://github.com/SuperInstance/quilt-radio-orchestrator) | Fetalized-egg pattern. Bootstrap Quilt radio-theater sheets from a seed. |
 
-Plus the [live workspace](https://superinstance.dev/workspace.html) with 30+ work-doing tool pages, and the [polyformalism page](https://superinstance.dev/polyformalism.html) that compares the 12 languages.
+Plus the [live workspace](https://superinstance.dev/workspace.html) with 30+ work-doing tool pages, and the [polyformalism page](https://superinstance.dev/polyformalism.html) that compares 12 languages, TypeScript included.
 
-The 12 polyformalism repos all express the same model in different language constraints. [See the comparison →](https://superinstance.dev/polyformalism.html)
-
-## ✦ Getting started
-
-**In Node:**
-
-```bash
-npm install @superinstance/quilt-core
-```
-
-This installs the latest published release (**0.3.3**). The repository
-carries 0.3.4, which will be the next publish. Node >= 22.
-
-```ts
-import { QuiltEngine, parseSheet } from '@superinstance/quilt-core';
-
-const engine = new QuiltEngine('hello');
-engine.loadSheet(parseSheet(`
-id: hello
-cells:
-  - id: greeting
-    kind: value
-    value: "Hello, "
-  - id: name
-    kind: value
-    value: "world"
-  - id: message
-    kind: formula
-    expr: "greeting + name"
-`));
-
-const result = await engine.get('message');
-console.log(result.data);   // "Hello, world"
-console.log(result.status); // "ready"
-
-await engine.set('name', 'Quilt');
-console.log((await engine.get('message')).data); // "Hello, Quilt"
-```
-
-`get()` is async and returns a **CellValue** — `{ data, status, … }` —
-never the raw value. The full walkthrough lives in the
-[quick start guide](./docs/guide/quick-start.md) — that is the one
-canonical on-ramp.
-
-**In a browser (no install):**
-
-```html
-<script type="module">
-  import { QuiltEngine } from 'https://cdn.jsdelivr.net/npm/@superinstance/quilt-core@0.3.3/dist/index.js';
-  // ...
-</script>
-```
-
-(Pin the version that exists. There is no 0.6.0.)
-
-[Or try the live playground →](https://superinstance.dev/playground.html)
-
-**On other tiers:** the Cloudflare runtime lives in
-[quilt-cloudflare](https://github.com/SuperInstance/quilt-cloudflare);
-see [quilt-codespace](https://github.com/SuperInstance/quilt-codespace),
-[quilt-jetson](https://github.com/SuperInstance/quilt-jetson), and
-[quilt-esp32](https://github.com/SuperInstance/quilt-esp32) for
-Codespaces, Jetson, and ESP32.
+The polyformalism repos all express the same model in different language constraints. [See the comparison →](https://superinstance.dev/polyformalism.html)
 
 ## ✦ Why you should care
 
@@ -319,38 +365,28 @@ The grid, rendered the way the fleet sees it — every cell a lit address on the
   <em>The reference sheet the grid grew from — every cell a lit address, one mid-keystroke, answering back.</em>
 </p>
 
+## ✦ Where this comes from
+
+A spreadsheet is a build system in disguise. That is how
+[Build Systems à la Carte](https://www.microsoft.com/en-us/research/uploads/prod/2020/04/build-systems-jfp.pdf)
+reads Excel, and it is the right map for Quilt too. `set()` marks everything
+downstream as stale (a dirty bit), and nothing is recomputed until you `get()`
+it, which [Adapton](https://people.mpi-sws.org/~hammer/adapton-pldi2014.pdf)
+calls demand-driven. (`eager: true` recomputes during `set()` instead.) There
+is no early cutoff: set a cell to the value it already had, and its dependents
+still recompute when asked. Quilt re-runs whole formulas. It does not work out
+the small change in the answer from the small change in the input, as
+[DBSP](https://arxiv.org/abs/2203.16684) does, and it does not iterate to a
+fixed point, as
+[differential dataflow](https://www.microsoft.com/en-us/research/publication/differential-dataflow/)
+can. A formula that depends on itself through others is an error, not a loop.
+
+Quilt is also one face of a larger idea: see
+[synergies with the SuperInstance fleet](./docs/synergies.md).
+
 ## ✦ License
 
 Apache 2.0. See [LICENSE](./LICENSE).
-
-
-## ✦ Synergies with the SuperInstance Fleet
-
-Quilt is one face of a larger idea. The **SuperInstance** ecosystem — **1,431+ repos, 9 active agents, 2,489+ tests, 18+ languages** — has independently arrived at the same primitives, conservation laws, and architectural patterns. The two projects are the same system seen from different angles.
-
-| Concept | Quilt | SuperInstance | Match |
-|---|---|---|---|
-| Conservation | γ + η = C (productive + liquid) | γ + H = C (productive + entropy) | **1:1** |
-| Topology | Room-as-cell RFC 0001 | PLATO rooms (room taxonomy) | **1:1** |
-| Inter-cell protocol | Murmur (cell-to-cell gossip) | I2I bottles (git-native agent protocol) | **parallel** |
-| A2A bridge | a2a_to_quilt.py (15.9KB) | [a2a-adapter](https://github.com/SuperInstance/a2a-adapter) (I2I ↔ Google A2A) | **parallel** |
-| Agent lifecycle | Vibe + GC (slow state + decay) | [sunset-ecosystem](https://github.com/SuperInstance/sunset-ecosystem) (breed/vote/sunset/seed) | **3:1** |
-| Federation | Federation of cells | 1,431+ repos as a fleet | **scale** |
-| Cell evolution | Cell is the system, the system is the shell | [Hermit Crab Protocol](https://github.com/SuperInstance/SuperInstance-papers/blob/main/03-hermit-crab-protocol.md) (agent ⊂ harness ⊂ room ⊂ SuperInstance) | **parallel** |
-| Multi-layer reasoning | 6 nervous systems (CNS, Fascia, Endocrine, Immune, Enteric, Somatic) | [Cognitive Engine](https://github.com/SuperInstance/CognitiveEngine) (5-level abstraction) | **parallel** |
-| Spectral methods | Graph primitive (topology) | [spectral-fleet](https://github.com/SuperInstance/SuperInstance-papers/blob/main/01-conservation-law-of-intelligence.md) (eigenvalue ranking) | **parallel** |
-| Address = identity | The address is the data | The vector IS the agent (Layer 5: where vectors become code) | **parallel** |
-
-### Cross-references
-
-- **Conservation law**: Quilt's γ+η=C ↔ [The Conservation Law of Intelligence in Multi-Agent Systems](https://github.com/SuperInstance/SuperInstance-papers/blob/main/01-conservation-law-of-intelligence.md) — same law, different name. η (liquid intelligence) is the SuperInstance team's η. The crystallized+liquid split is what we call DoubleEntry.
-- **A2A bridge**: Quilt's a2a_to_quilt.py ↔ [a2a-adapter](https://github.com/SuperInstance/a2a-adapter) — both bridge to Google A2A. Combine them: the I2I↔A2A bridge could route through Quilt cells.
-- **I2I bottles ≈ Murmur**: I2I is a more mature implementation of Quilt's Murmur primitive. Future Quilt version: make Murmur wire-compatible with I2I bottles.
-- **PLATO rooms = Quilt rooms**: The PLATO room taxonomy in [superinstance-architecture](https://github.com/SuperInstance/superinstance-architecture) is the production version of our Room-as-cell RFC.
-- **Hermit Crab = Cell evolution**: The [Hermit Crab Protocol paper](https://github.com/SuperInstance/SuperInstance-papers/blob/main/03-hermit-crab-protocol.md) is the formalization of what Quilt calls "the cell outgrows the shell."
-
-The two projects share the same **conservation law**, the same **rooms**, the same **agent lifecycle**, and the same **address-as-identity principle**. Quilt is the cellular formalism. SuperInstance is the fleet. They are the same idea at two scales.
-
 
 ---
 

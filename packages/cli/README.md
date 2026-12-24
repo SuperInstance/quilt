@@ -7,6 +7,10 @@
 npm install -g @superinstance/quilt-cli
 ```
 
+Not on npm yet? Then run it from the repository: clone
+https://github.com/SuperInstance/quilt, `npm ci && npm run build`, then
+`npx quilt`.
+
 Commands (each takes a sheet file):
 
 ```

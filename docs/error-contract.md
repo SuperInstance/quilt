@@ -24,7 +24,8 @@ The message is identical on both sides — only the delivery differs.
   an error *value* flows through the graph as data (status `error`)
   instead of unwinding every caller with an exception. Evaluation
   failures inside cells follow the same rule: they come back as
-  CellValues with `status: 'error'`, not as throws.
+  CellValues with `status: 'error'`, not as throws. That includes formulas
+  that depend on each other in a circle: `circular reference: a -> b -> a`.
 - **Writes are imperative and addressed.** A `set` or `push` to a
   missing cell is a programming error by the caller, with no graph to
   absorb it — so it throws, loudly and immediately.

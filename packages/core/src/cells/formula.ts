@@ -58,6 +58,7 @@
  *   - Sort ids longest-first to avoid partial matches
  *   - Use lookbehind/lookahead to ensure we match whole tokens
  *     (not parts of longer identifiers)
+ *   - Leave quoted text and property names (`caller.row`) alone
  *
  * Example:
  *   Input:  =compass.heading - desired.heading
@@ -67,7 +68,7 @@
  */
 
 import type { Cell, CellValue, CallerContext, CellId } from '../types.js';
-import { contextKey } from '../context.js';
+import { contextKey, debugEnabled, remember } from '../context.js';
 
 /**
  * The signature of a compiled formula. Takes the cell values proxy
@@ -87,6 +88,76 @@ type CompiledFormula = (
 ) => unknown;
 
 /**
+ * The pattern for "one of these cell ids, as a whole token": not part of a
+ * longer identifier. `\b` would not do, because an id may begin or end with
+ * a character that is not a word character. Longest first, so that
+ * `compass.heading` wins over `compass`.
+ */
+function idPattern(ids: Iterable<string>, flags: string): RegExp {
+  const alternatives = Array.from(ids)
+    .sort((a, b) => b.length - a.length)
+    .map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`(?<![A-Za-z0-9_])(?:${alternatives.join('|')})(?![A-Za-z0-9_])`, flags);
+}
+
+/**
+ * Replace each known cell id in the expression with `cells["the.id"]`.
+ *
+ * One pass over the text, so a replacement is never itself rewritten.
+ * Text inside quotes is left alone, and so is a property name after a
+ * dot: with a cell called `row`, `caller.row` still means the caller's.
+ */
+function rewriteIds(expr: string, knownIds: Iterable<string>, onId?: (id: CellId) => void): string {
+  const id = idPattern(knownIds, 'y');
+  const quoted = /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/ys;
+  let out = '';
+  let i = 0;
+  // Open braces and templates around the current position. Inside a
+  // template we copy text until `${`, then we are back in code.
+  const open: Array<'{' | '`'> = [];
+
+  const take = (re: RegExp): string | undefined => {
+    re.lastIndex = i;
+    return re.exec(expr)?.[0];
+  };
+
+  while (i < expr.length) {
+    const ch = expr[i]!;
+    let text = ch;
+    let replacement: string | undefined;
+    if (open.at(-1) === '`') {
+      if (ch === '\\') text = expr.slice(i, i + 2);
+      else if (ch === '`') open.pop();
+      else if (expr.startsWith('${', i)) {
+        text = '${';
+        open.push('{');
+      }
+    } else if (ch === '`') open.push('`');
+    else if (ch === '{') open.push('{');
+    else if (ch === '}') open.pop();
+    else if (ch === "'" || ch === '"') text = take(quoted) ?? ch;
+    else if (!/(?<!\.\.)\.\s*$/.test(out)) {
+      const found = take(id);
+      if (found) {
+        text = found;
+        replacement = `cells[${JSON.stringify(found)}]`;
+        onId?.(found);
+      }
+    }
+    out += replacement ?? text;
+    i += text.length;
+  }
+  return out;
+}
+
+/** The known cell ids that a formula reads. */
+export function referencedIds(expr: string, knownIds: Iterable<string>): Set<CellId> {
+  const found = new Set<CellId>();
+  rewriteIds(expr, knownIds, (id) => found.add(id));
+  return found;
+}
+
+/**
  * Compile a formula expression to a JavaScript function. The returned
  * function takes positional args: cells, abs, min, max, clamp, caller.
  *
@@ -99,18 +170,7 @@ type CompiledFormula = (
  * untrusted expressions, use a proper expression parser.
  */
 function compile(expr: string, knownIds: Iterable<string>): CompiledFormula {
-  let body = expr.startsWith('=') ? expr.slice(1) : expr;
-
-  // Replace known cell ids with bracket access. Sort longest-first
-  // so that 'compass.heading' replaces before 'compass'.
-  const sortedIds = Array.from(knownIds).sort((a, b) => b.length - a.length);
-  for (const id of sortedIds) {
-    const safe = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    // Match `id` as a whole token — not part of a longer identifier.
-    // \b doesn't work for ids with dots, so we use lookbehind/lookahead.
-    const re = new RegExp(`(?<![A-Za-z0-9_])${safe}(?![A-Za-z0-9_])`, 'g');
-    body = body.replace(re, `cells[${JSON.stringify(id)}]`);
-  }
+  const body = rewriteIds(expr.startsWith('=') ? expr.slice(1) : expr, knownIds);
 
   // eslint-disable-next-line no-new-func
   return new Function(
@@ -195,7 +255,7 @@ export function evaluateFormula(cell: Cell, ctx: CallerContext, allCells: Map<Ce
       status: 'ready',
       computedAt: Date.now(),
     };
-    cell.contextCache.set(key, value);
+    remember(cell, key, value);
     // Persist the computed value on the cell itself. A pull seeds the
     // graph: propagation events (listener prev/current, subscriber
     // notifications) read cell.value, and without this store they saw
@@ -205,7 +265,7 @@ export function evaluateFormula(cell: Cell, ctx: CallerContext, allCells: Map<Ce
     return value;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    if (process.env.QUILT_DEBUG) {
+    if (debugEnabled()) {
       console.error(`[quilt] formula ${cell.id} failed:`, err);
     }
     return { data: undefined, status: 'error', error: { message } };

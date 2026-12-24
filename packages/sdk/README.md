@@ -2,9 +2,8 @@
 
 > Agent substrate primitives for Quilt. Eight functions that turn Quilt sheets into executable, auditable, replayable artifacts — and that federate them across tiers.
 
-[![tests](https://img.shields.io/badge/tests-79%2F79%20passing-brightgreen)](.)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](.)
-[![version](https://img.shields.io/badge/version-0.4.0-blue)](.)
+[![npm](https://img.shields.io/npm/v/@superinstance/quilt-sdk.svg)](https://www.npmjs.com/package/@superinstance/quilt-sdk)
 
 ```
 npm install @superinstance/quilt-sdk
@@ -203,7 +202,7 @@ inputs. `publishArtifact` and `publishRunTrace` take an `ArtifactStore`
 so callers can wire any backend (Cloudflare R2, S3, local FS, in-memory
 mock for tests).
 
-This makes the SDK trivially testable (we ship 28 tests) and easy to embed
+This makes the SDK trivially testable (`npm test` runs the suite) and easy to embed
 anywhere — browser, server, edge worker, CLI, test harness.
 
 ## API reference

@@ -60,6 +60,28 @@ jobs:
       - name: Pack core and run the README example against the tarball
         run: node scripts/smoke-tarball.mjs
 
+  # The fixed vectors run with the core tests. This compares the canonical
+  # JSON hashes with quilt-rust's Python port on random documents, with a new
+  # seed each run. The log line has the seed to reproduce it.
+  canonical-fuzz:
+    name: canonical JSON vs Python port
+    runs-on: incredibuild-ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: SuperInstance/quilt-rust
+          ref: 000fd4820ace3c93066abb5bde90c326da2272ba
+          path: quilt-rust
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/fuzz-canonical.mjs quilt-rust ${{ github.run_number }}
+
   lint-audit:
     name: lint & audit
     runs-on: incredibuild-ubuntu-latest
@@ -74,7 +96,4 @@ jobs:
       - name: Lint
         run: npm run lint
       - name: Audit dependencies
-        run: |
-          npm audit --audit-level=high || {
-            echo "::warning::npm audit found high-severity issues. See https://github.com/SuperInstance/${{ github.event.repository.name }}/security/dependabot"
-          }
+        run: npm audit --audit-level=high
