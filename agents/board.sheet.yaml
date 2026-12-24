@@ -1,0 +1,179 @@
+id: board
+title: "The board"
+description: "Open work on quilt. Ask for `next`, `open.agents`, `open.owner` or `blocked`."
+version: 0.1.0
+
+cells:
+  - id: task.linear
+    kind: value
+    value:
+      id: linear
+      what: "Merge pull request 52: large sheets load and run in linear time."
+      why: "Without it, 8,000 cells take about 18 seconds to load and a chain of 8,000 formulas overflows the stack."
+      who: owner
+      needs: []
+      state: open
+      proof: "node agents/growth.mjs says steady for every row, on main."
+      checked: 2026-12-24
+
+  - id: task.publish
+    kind: value
+    value:
+      id: publish
+      what: "Publish @superinstance/quilt-core 0.4.0 to npm."
+      why: "npm has 0.3.3. The formula evaluator, canonical JSON and the linear engine are only in this repository."
+      who: owner
+      needs: [linear]
+      state: open
+      proof: "npm view @superinstance/quilt-core version prints 0.4.0 or later."
+      checked: 2026-12-24
+
+  - id: task.examples
+    kind: value
+    value:
+      id: examples
+      what: "Repair four examples whose router rules name cells: rate-limiter, ab-test-router, iot-dashboard, chat-router."
+      why: "Rules see only the caller, so those rules were always false. The rate limiter throttled every request."
+      who: agent
+      needs: []
+      state: done
+      proof: "npm run test:core: 'the examples do what they say' passes, and loading an example prints no router warning."
+      checked: 2026-12-24
+
+  - id: task.routerscope
+    kind: value
+    value:
+      id: routerscope
+      what: "Decide whether a router rule may read cells."
+      why: "Everyone who writes one expects it. Allowing it means that a router has to be recomputed when those cells change, like a formula."
+      who: owner
+      needs: []
+      state: open
+      proof: "docs/formulas.md says which, and a test in packages/core/test shows it."
+      checked: 2026-12-24
+
+  - id: task.cellsformula
+    kind: value
+    value:
+      id: cellsformula
+      what: "A formula that uses `cells` should not keep its old answer after a cell changes."
+      why: "Object.values(cells).length has no named dependency, so nothing marks it stale. It is quietly wrong."
+      who: agent
+      needs: [linear]
+      state: open
+      proof: "A test: get such a formula, set another cell, get it again, and the answer has moved."
+      checked: 2026-12-24
+
+  - id: task.programread
+    kind: value
+    value:
+      id: programread
+      what: "A formula that reads a program cell should say so when the program has not run yet."
+      why: "Refreshing a formula runs the formulas under it and not the programs, so it computes with `undefined` and gives a normal-looking wrong answer."
+      who: agent
+      needs: []
+      state: open
+      proof: "A test: a formula over a program cell nobody has asked for is an error that names the cell, or gets its value."
+      checked: 2026-12-24
+
+  - id: task.routerring
+    kind: value
+    value:
+      id: routerring
+      what: "Give a ring of routers the same clear error that a loop of formulas gets."
+      why: "Two routers that route to each other overflow the stack instead of saying `circular reference: a -> b -> a`."
+      who: agent
+      needs: []
+      state: open
+      proof: "A test: two routers that point at each other give an error that names both."
+      checked: 2026-12-24
+
+  - id: task.listenerio
+    kind: value
+    value:
+      id: listenerio
+      what: "Let a listener's action write to an io cell."
+      why: "The iot-dashboard alerts are wired this way and the engine only warns that it cannot do it."
+      who: agent
+      needs: []
+      state: open
+      proof: "Loading examples/iot-dashboard prints no warning, and pushing a hot reading changes log.lobby_hot."
+      checked: 2026-12-24
+
+  - id: task.cloudflare
+    kind: value
+    value:
+      id: cloudflare
+      what: "Give quilt-cloudflare the current packages/core/src/expression.ts."
+      why: "It keeps a copy with a pinned sha256. The copy still works, and still lists every id in one pattern, so large sheets are slow there."
+      who: agent
+      needs: [linear]
+      state: open
+      proof: "The two files have the same sha256, and quilt-cloudflare's tests pass with the new pin."
+      checked: 2026-12-24
+
+  - id: task.oldcopies
+    kind: value
+    value:
+      id: oldcopies
+      what: "Move quilt_worker and the landing pages to the formula evaluator."
+      why: "They carry older copies of the engine that turn formulas into JavaScript with new Function."
+      who: agent
+      needs: [publish]
+      state: open
+      proof: "grep -rl 'new Function' quilt_worker landing finds only program cells."
+      checked: 2026-12-24
+
+  - id: task.growthfamily
+    kind: value
+    value:
+      id: growthfamily
+      what: "Run the doubling check on the other engines: quilt-rust, quilt-live, quilt-c."
+      why: "The same two shapes, every id against every formula and a copy of every value, are easy to write in any language."
+      who: agent
+      needs: []
+      state: open
+      proof: "Each repository has a check like agents/growth.mjs, with its readings in this logbook."
+      checked: 2026-12-24
+
+  # ---- worked out from the tasks ----
+
+  - id: tasks
+    kind: formula
+    expr: "[task.linear, task.publish, task.examples, task.routerscope, task.cellsformula, task.programread, task.routerring, task.listenerio, task.cloudflare, task.oldcopies, task.growthfamily]"
+    description: "Every task. A new one has to be added here"
+
+  - id: finished
+    kind: formula
+    expr: 'tasks.filter(t => t.state == "done").map(t => t.id)'
+    description: "Ids of the tasks that are done"
+
+  - id: startable
+    kind: formula
+    expr: 'tasks.filter(t => t.state == "open" && t.needs.every(n => finished.includes(n)))'
+    description: "Open, with everything they need done"
+
+  - id: open.agents
+    kind: formula
+    expr: 'startable.filter(t => t.who == "agent").map(t => `${t.id}: ${t.what}`)'
+    description: "What an agent can start now"
+
+  - id: open.owner
+    kind: formula
+    expr: 'startable.filter(t => t.who == "owner").map(t => `${t.id}: ${t.what}`)'
+    description: "What waits for a person"
+
+  - id: blocked
+    kind: formula
+    expr: 'tasks.filter(t => t.state == "open").map(t => ({ "id": t.id, "waits": t.needs.filter(n => !finished.includes(n)) })).filter(b => b.waits.length > 0).map(b => `${b.id} waits for ${b.waits.join(", ")}`)'
+    description: "What cannot start, and why"
+
+  - id: next
+    kind: formula
+    expr: 'open.agents[0] ?? "Nothing for an agent to start. See open.owner, or run the proofs of finished tasks again."'
+    description: "One thing to do now"
+
+  - id: summary
+    kind: formula
+    expr: '`${finished.length} done, ${open.agents.length} an agent can start, ${open.owner.length} waiting for the owner, ${blocked.length} blocked`'
+    description: "The board in one line"

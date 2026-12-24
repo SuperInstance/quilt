@@ -43,15 +43,8 @@ cells:
   # -------------------------------------------------------------------------
 
   - id: hash.user
-    kind: program
-    code: |
-      const s = caller.row || '';
-      let h = 2166136261;
-      for (let i = 0; i < s.length; i++) {
-        h ^= s.charCodeAt(i);
-        h = Math.imul(h, 16777619) >>> 0;
-      }
-      return h;
+    kind: formula
+    expr: '=[...String(caller.row ?? "")].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261)'
     description: "Deterministic 32-bit hash of the caller's row id"
 
   - id: variant.bucket
@@ -60,13 +53,9 @@ cells:
     description: "Bucket the user into [0, 1) — a uniform distribution"
 
   - id: variant.assignment
-    kind: router
+    kind: formula
+    expr: "=variant.bucket < config.split_ratio ? config.variant_b : config.variant_a"
     description: "Pick A or B based on the bucket vs split ratio"
-    rules:
-      - when: 'variant.bucket < config.split_ratio'
-        route: { cell: config.variant_b }
-      - when: 'true'
-        route: { cell: config.variant_a }
 
   # -------------------------------------------------------------------------
   # Metrics — count impressions per variant.

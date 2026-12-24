@@ -84,19 +84,16 @@ cells:
   # Each router picks a destination based on caller context.
   # -------------------------------------------------------------------------
 
+  # Router rules see the caller and no cells. This choice also depends on a
+  # cell, the length of the message, so it is a program.
   - id: route.model
-    kind: router
+    kind: program
     description: "Picks the model based on caller tier and message length"
-    rules:
-      # Premium tier: always use the premium model
-      - when: 'caller.identity && caller.identity.tags && caller.identity.tags.includes("premium")'
-        route: { cell: model.premium }
-      # Long messages from any tier escalate to standard
-      - when: 'input.message_length > 500'
-        route: { cell: model.standard }
-      # Default for everyone else
-      - when: 'true'
-        route: { cell: model.fast }
+    code: |
+      const length = (await runtime.get('input.message_length')).data;
+      const premium = caller.identity?.tags?.includes('premium');
+      const model = premium ? 'model.premium' : length > 500 ? 'model.standard' : 'model.fast';
+      return (await runtime.call(model, input)).data;
 
   - id: route.prompt
     kind: router

@@ -1,0 +1,46 @@
+id: growth
+title: "Twice the cells, how much more time?"
+description: "agents/growth.mjs pushes the readings. Each is { single, double } in milliseconds."
+version: 0.1.0
+
+cells:
+  - id: limit
+    kind: value
+    value: 3
+    description: "Above this, something is being compared with everything"
+
+  - id: load.wide
+    kind: sensor
+    description: "Load a sheet of formulas that all read one cell"
+  - id: load.chain
+    kind: sensor
+    description: "Load a chain, each formula reading the one before"
+  - id: read.chain
+    kind: sensor
+    description: "Read the end of a chain for the first time"
+  - id: update.chain
+    kind: sensor
+    description: "Change the start of a chain, and read the end again"
+  - id: notify
+    kind: sensor
+    description: "Set a cell while others are being watched"
+
+  - id: readings
+    kind: formula
+    expr: '({ "load, wide": load.wide, "load, chain": load.chain, "first read, chain": read.chain, "update, chain": update.chain, "set, with watchers": notify })'
+    description: "Every reading by name"
+
+  - id: report
+    kind: formula
+    expr: 'Object.entries(readings).map(([name, r]) => ({ "name": name, "single": r.single, "double": r.double, "ratio": Number((r.double / r.single).toFixed(1)) }))'
+    description: "Every reading with its ratio"
+
+  - id: too.steep
+    kind: formula
+    expr: "report.filter(row => row.ratio > limit).map(row => row.name)"
+    description: "The ones that grow faster than the sheet"
+
+  - id: verdict
+    kind: formula
+    expr: 'too.steep.length == 0 ? "steady" : `too steep: ${too.steep.join("; ")}`'
+    description: "In one line"

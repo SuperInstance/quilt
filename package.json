@@ -21,7 +21,8 @@
   ],
   "scripts": {
     "build": "npm run build -w @superinstance/quilt-core -w @superinstance/quilt-sdk -w @superinstance/quilt-mcp -w @superinstance/quilt-tui -w @superinstance/quilt-cli --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present && npm run test:agents",
+    "test:agents": "node --test agents/agents.test.mjs",
     "test:core": "cd packages/core && npm run test",
     "dev": "cd packages/cli && npm run dev",
     "lint": "eslint .",
