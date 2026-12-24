@@ -2,12 +2,15 @@
 /**
  * Run two builds of quilt-core side by side on random sheets.
  *
- *   node agents/compare-engines.mjs <other build's dist> [--sheets 2000] [--seed 1]
+ *   node agents/compare-engines.mjs <other build's dist> [--sheets 2000] [--seed 1] [--plain]
  *
  * Each sheet gets the same steps in both: get, call, set, push, subscribe,
  * unsubscribe, register, reload. After them, every answer, every notice to a
  * subscriber and the state of every cell must agree. The first sheet that does
  * not is printed, and the exit code is 1.
+ *
+ * --plain leaves out formulas that look at `cells`, or read a router: what the
+ * builds before and after 2026-12-24 disagree about on purpose.
  */
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -15,10 +18,10 @@ import { parseArgs } from 'node:util';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { sheets: { type: 'string', default: '2000' }, seed: { type: 'string', default: '1' } },
+  options: { sheets: { type: 'string', default: '2000' }, seed: { type: 'string', default: '1' }, plain: { type: 'boolean', default: false } },
 });
 if (!positionals[0]) {
-  console.error('usage: node agents/compare-engines.mjs <other build\'s dist> [--sheets N] [--seed N]');
+  console.error('usage: node agents/compare-engines.mjs <other build\'s dist> [--sheets N] [--seed N] [--plain]');
   process.exit(2);
 }
 const { QuiltEngine: This } = await import('@superinstance/quilt-core');
@@ -38,9 +41,14 @@ function randomSheet() {
   const ids = Array.from({ length: 2 + below(14) }, (_, i) =>
     chance(0.35) && spare.length ? spare.splice(below(spare.length), 1)[0] : `c${i}`);
   const loops = chance(0.15);
+  const routers = new Set();
   const cells = ids.map((id, i) => {
-    const other = () => (loops ? pick(ids) : ids[below(Math.max(i, 1))]);
-    const kind = random();
+    const other = () => {
+      const found = loops ? pick(ids) : ids[below(Math.max(i, 1))];
+      return values.plain && routers.has(found) ? ids[0] : found;
+    };
+    // A loop may reach a router further down, so a plain sheet has one or the other.
+    const kind = random() * (values.plain && loops ? 0.94 : 1);
     if (i === 0 || kind < 0.25) return { id, kind: 'value', value: pick([1, 2, -3, 0, 's', true, null, [1, 2]]) };
     if (kind < 0.32) return { id, kind: 'sensor', default: 5 };
     if (kind < 0.85) {
@@ -48,8 +56,10 @@ function randomSheet() {
         () => `${other()} + ${other()}`,
         () => `max(${other()}, ${other()})`,
         () => `caller.row ? ${other()} : ${other()}`,
-        () => `cells["${other()}"]`,
-        () => `Object.keys(cells).length + ${other()}`,
+        ...(values.plain ? [] : [
+          () => `cells["${other()}"]`,
+          () => `Object.keys(cells).length + ${other()}`,
+        ]),
         () => `${other()} > 1 ? "${other()}" : ${other()}`,
         () => `nothing + ${other()}`,
         () => `\`v\${${other()}}\``,
@@ -60,6 +70,7 @@ function randomSheet() {
       return { id, kind: 'listener', watch: [other(), other()], action: pick(ids),
         condition: pick([undefined, 'caller.metadata.current > 1', 'caller.metadata.prev != caller.metadata.current']) };
     }
+    routers.add(id);
     // Only to cells above it: a ring of routers has no answer to compare.
     return { id, kind: 'router', rules: [
       { when: 'caller.row == "r1"', route: { cell: ids[below(i)] } }, { when: 'true', route: { value: 'otherwise' } },

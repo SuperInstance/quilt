@@ -53,7 +53,8 @@
  *   if (condition met) runtime.call(action, { changed, value })
  *
  * The `action` is typically a program cell id, but it could be any
- * callable cell. Listeners are how the grid can act on change.
+ * callable cell. When it is an io cell, `{ changed, value }` is pushed
+ * into it. Listeners are how the grid can act on change.
  *
  * =====================================================================
  */
@@ -88,6 +89,8 @@ export async function fireListener(
   prevValue: CellValue,
   runtime: ProgramRuntime,
   mode: FormulaMode = 'evaluator',
+  /** Writes to the action, when that is an io cell and not one to call. */
+  write?: (data: unknown) => Promise<void>,
 ): Promise<boolean> {
   if (!cell.def.watch?.length) return false;
   if (!cell.def.watch.includes(changedCellId)) return false;
@@ -101,6 +104,12 @@ export async function fireListener(
   } catch (err) {
     console.warn(`[quilt] listener "${cell.id}" did not fire. Condition \`${cell.def.condition}\`: ${explain(err)}`);
     return false;
+  }
+
+  const event = { changed: changedCellId, value: newValue.data };
+  if (write) {
+    await write(event);
+    return true;
   }
 
   // Fire the action. The action is treated as a program call (or
@@ -120,7 +129,7 @@ export async function fireListener(
     evtCtx.caller = cell.id;
     evtCtx.row = `evt-${Date.now()}-${evtCounter}`;
     evtCtx.metadata = { changed: changedCellId, prev: prevValue.data, current: newValue.data };
-    await runtime.call(cell.def.action, { changed: changedCellId, value: newValue.data }, evtCtx);
+    await runtime.call(cell.def.action, event, evtCtx);
   }
 
   return true;

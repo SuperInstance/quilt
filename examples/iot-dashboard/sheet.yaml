@@ -77,16 +77,17 @@ cells:
     description: "Overall building status, by severity"
 
   # -------------------------------------------------------------------------
-  # Alerts — listeners that fire on status changes.
-  # The action field is metadata; a real harness would
-  # subscribe to listener events and dispatch them.
+  # Alerts — listeners that write to a port when a room turns hot.
+  # They watch the thermometers. A listener on a formula, such as
+  # status.lobby, sees its new value only in an engine that is `eager`.
   # -------------------------------------------------------------------------
 
   - id: alert.lobby_hot
     kind: listener
-    watch: [status.lobby]
+    watch: [thermometer.lobby]
+    condition: "caller.metadata.current > 28 && !(caller.metadata.prev > 28)"
     action: log.lobby_hot
-    description: "Fires when the lobby status becomes 'hot'"
+    description: "Fires when the lobby turns hot"
 
   - id: log.lobby_hot
     kind: io
@@ -96,9 +97,10 @@ cells:
 
   - id: alert.building_critical
     kind: listener
-    watch: [building.overall]
+    watch: [thermometer.lobby, thermometer.lab, thermometer.server_room]
+    condition: "caller.metadata.current > 28 && !(caller.metadata.prev > 28)"
     action: log.building_critical
-    description: "Fires when the building overall status becomes 'critical'"
+    description: "Fires when any room turns hot, which makes the building critical"
 
   - id: log.building_critical
     kind: io

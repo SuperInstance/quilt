@@ -59,9 +59,9 @@ cells:
       what: "A formula that uses `cells` should not keep its old answer after a cell changes."
       why: "Object.values(cells).length has no named dependency, so nothing marks it stale. It is quietly wrong."
       who: agent
-      needs: [linear]
-      state: open
-      proof: "A test: get such a formula, set another cell, get it again, and the answer has moved."
+      needs: []
+      state: done
+      proof: "packages/core/test/quiet-wrongs.test.ts: a formula that looks at `cells`."
       checked: 2026-12-24
 
   - id: task.programread
@@ -72,8 +72,8 @@ cells:
       why: "Refreshing a formula runs the formulas under it and not the programs, so it computes with `undefined` and gives a normal-looking wrong answer."
       who: agent
       needs: []
-      state: open
-      proof: "A test: a formula over a program cell nobody has asked for is an error that names the cell, or gets its value."
+      state: done
+      proof: "packages/core/test/quiet-wrongs.test.ts: a formula over a cell that runs only when asked."
       checked: 2026-12-24
 
   - id: task.routerring
@@ -84,8 +84,8 @@ cells:
       why: "Two routers that route to each other overflow the stack instead of saying `circular reference: a -> b -> a`."
       who: agent
       needs: []
-      state: open
-      proof: "A test: two routers that point at each other give an error that names both."
+      state: done
+      proof: "packages/core/test/quiet-wrongs.test.ts: routers that route in a ring."
       checked: 2026-12-24
 
   - id: task.listenerio
@@ -96,8 +96,32 @@ cells:
       why: "The iot-dashboard alerts are wired this way and the engine only warns that it cannot do it."
       who: agent
       needs: []
+      state: done
+      proof: "packages/core/test/examples.test.mts: iot-dashboard, and no example loads with a warning."
+      checked: 2026-12-24
+
+  - id: task.programfresh
+    kind: value
+    value:
+      id: programfresh
+      what: "A formula over a program cell should follow the program when it gives a new answer."
+      why: "Set v, ask for program p (v times 10), then formula f (p + 1): p says 20 and f still says 11."
+      who: agent
+      needs: []
       state: open
-      proof: "Loading examples/iot-dashboard prints no warning, and pushing a hot reading changes log.lobby_hot."
+      proof: "A test with that sheet, and one with two callers. A program has an answer for each caller and a cell holds only the last, so marking f stale is not enough: it would then use the other caller's p."
+      checked: 2026-12-24
+
+  - id: task.listenerlazy
+    kind: value
+    value:
+      id: listenerlazy
+      what: "A listener or subscriber on a formula should be given the new value, also when the engine is not eager."
+      why: "The formula is only marked stale, so the listener is told the old value as if it were current."
+      who: agent
+      needs: []
+      state: open
+      proof: "A test: v = 1, d = v * 2, a listener on d. Set v to 5, and the listener hears 10. The existing tests for eager still pass."
       checked: 2026-12-24
 
   - id: task.cloudflare
@@ -140,7 +164,7 @@ cells:
 
   - id: tasks
     kind: formula
-    expr: "[task.linear, task.publish, task.examples, task.routerscope, task.cellsformula, task.programread, task.routerring, task.listenerio, task.cloudflare, task.oldcopies, task.growthfamily]"
+    expr: "[task.linear, task.publish, task.examples, task.routerscope, task.cellsformula, task.programread, task.routerring, task.listenerio, task.programfresh, task.listenerlazy, task.cloudflare, task.oldcopies, task.growthfamily]"
     description: "Every task. A new one has to be added here"
 
   - id: finished

@@ -12,29 +12,21 @@ cells:
       instead: "A formula, when the result is a value. A program cell, when it chooses which cell to call."
       seen: "2026-12-24, in four of our own examples."
 
-  - id: rock.cellsstale
+  - id: rock.programcell
     kind: value
-    description: "A formula that uses `cells` keeps its first answer"
+    description: "A formula sees only what a program cell answered last"
     value:
-      happens: "Object.values(cells).length has no named dependency, so a change elsewhere does not mark it stale."
-      instead: "Name the cells. The board does: see `tasks`."
-      seen: "2026-12-24. Task cellsformula."
+      happens: "Before the program has run, the formula is an error that says so. After that it uses the last answer, whoever asked, and does not follow a new one."
+      instead: "Make the lower cell a formula if you can: a formula is worked out for each caller. Otherwise put a program on top."
+      seen: "2026-12-24, in ab-test-router: every user landed in one group. Task programfresh."
 
-  - id: rock.programunrun
+  - id: rock.listenformula
     kind: value
-    description: "A formula reads `undefined` from a program cell that has not run"
+    description: "A listener on a formula hears the old value"
     value:
-      happens: "Asking for a formula refreshes the formulas under it and does not run programs."
-      instead: "Make the lower cell a formula if you can. Otherwise ask for the program first, or use a program on top."
-      seen: "2026-12-24, in ab-test-router: every user landed in one group. Task programread."
-
-  - id: rock.routerring
-    kind: value
-    description: "Routers that route to each other never come back"
-    value:
-      happens: "A formula loop is named in an error. A ring of routers, or one that routes to itself, calls itself until the stack is full."
-      instead: "Route to cells further down only. Nothing checks it for you yet."
-      seen: "2026-12-24, by agents/compare-engines.mjs on a random sheet. Task routerring."
+      happens: "Unless the engine is `eager`, a change only marks the formula stale. The listener fires with what it held before."
+      instead: "Listen to the value or sensor underneath, or use `new QuiltEngine(id, { eager: true })`."
+      seen: "2026-12-24, in iot-dashboard. Task listenerlazy."
 
   - id: rock.setnotsaved
     kind: value
@@ -43,14 +35,6 @@ cells:
       happens: "It loads the sheet, sets the cell, prints a tick and exits. The next command starts from the file."
       instead: "Edit the YAML, or keep an engine running with `quilt serve --mcp`."
       seen: "2026-12-24, packages/cli/src/index.ts, setCell."
-
-  - id: rock.listenerio
-    kind: value
-    description: "A listener cannot yet act on an io or sensor cell"
-    value:
-      happens: "It is accepted, warned about at load, and never fires."
-      instead: "Use a program cell as the action."
-      seen: "2026-12-24, in iot-dashboard. Task listenerio."
 
   - id: rock.npmbehind
     kind: value
