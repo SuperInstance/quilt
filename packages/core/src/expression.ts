@@ -1510,17 +1510,58 @@ export function compileExpression(source: string): CompiledExpression {
 //  9. CELL IDS
 // =====================================================================
 
+/** A node of the prefix tree: one branch per character, and where an id may end. */
+interface IdNode { next?: Map<number, IdNode>; end?: true }
+
+const isWordCode = (c: number): boolean =>
+  (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || c === 95 || (c >= 97 && c <= 122);
+
 /**
- * The pattern for "one of these cell ids, as a whole token": not part of a
- * longer identifier. `\b` would not do, because an id may begin or end with
- * a character that is not a word character. Longest first, so that
- * `compass.heading` wins over `compass`.
+ * The cell ids of a sheet, kept as a prefix tree.
+ *
+ * Finding an id in a formula costs the characters read, however many cells
+ * the sheet has. (One pattern listing every id costs the whole sheet, for
+ * every formula in it.)
  */
-function idPattern(ids: Iterable<string>, flags: string): RegExp {
-  const alternatives = Array.from(ids)
-    .sort((a, b) => b.length - a.length)
-    .map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  return new RegExp(`(?<![A-Za-z0-9_])(?:${alternatives.join('|')})(?![A-Za-z0-9_])`, flags);
+export class IdIndex {
+  private root: IdNode = {};
+
+  constructor(ids: Iterable<string> = []) {
+    for (const id of ids) this.add(id);
+  }
+
+  add(id: string): void {
+    let node = this.root;
+    for (let i = 0; i < id.length; i++) {
+      const c = id.charCodeAt(i);
+      node.next ??= new Map();
+      let child = node.next.get(c);
+      if (!child) node.next.set(c, child = {});
+      node = child;
+    }
+    if (id.length > 0) node.end = true;
+  }
+
+  clear(): void {
+    this.root = {};
+  }
+
+  /**
+   * The longest id that starts at `at`, as a whole token: not part of a
+   * longer identifier. `\b` would not do, because an id may begin or end
+   * with a character that is not a word character.
+   */
+  match(text: string, at: number): string | undefined {
+    if (at > 0 && isWordCode(text.charCodeAt(at - 1))) return undefined;
+    let node: IdNode | undefined = this.root;
+    let end = -1;
+    for (let i = at; i < text.length; i++) {
+      node = node.next?.get(text.charCodeAt(i));
+      if (!node) break;
+      if (node.end && (i + 1 === text.length || !isWordCode(text.charCodeAt(i + 1)))) end = i + 1;
+    }
+    return end < 0 ? undefined : text.slice(at, end);
+  }
 }
 
 /**
@@ -1531,8 +1572,8 @@ function idPattern(ids: Iterable<string>, flags: string): RegExp {
  * dot: with a cell called `row`, `caller.row` still means the caller's.
  * Regular expressions and comments are left alone too.
  */
-export function rewriteIds(expr: string, knownIds: Iterable<string>, onId?: (id: string) => void): string {
-  const id = idPattern(knownIds, 'y');
+export function rewriteIds(expr: string, knownIds: Iterable<string> | IdIndex, onId?: (id: string) => void): string {
+  const ids = knownIds instanceof IdIndex ? knownIds : new IdIndex(knownIds);
   const quoted = /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/ys;
   const comment = /\/\*(?:.*?\*\/|.*)/ys;
   let out = '';
@@ -1565,7 +1606,7 @@ export function rewriteIds(expr: string, knownIds: Iterable<string>, onId?: (id:
     else if (ch === "'" || ch === '"') text = take(quoted) ?? ch;
     else if (ch === '/') text = take(comment) ?? (/[(,=:[!&|?{+\-*%<>~^]$|^$/.test(before) ? take(REGEX) : undefined) ?? ch;
     else if (!before.endsWith('.') || before.endsWith('...')) {
-      const found = take(id);
+      const found = ids.match(expr, i);
       if (found) {
         text = found;
         replacement = `cells[${JSON.stringify(found)}]`;
@@ -1581,7 +1622,7 @@ export function rewriteIds(expr: string, knownIds: Iterable<string>, onId?: (id:
 }
 
 /** The known cell ids that a formula reads. */
-export function referencedIds(expr: string, knownIds: Iterable<string>): Set<string> {
+export function referencedIds(expr: string, knownIds: Iterable<string> | IdIndex): Set<string> {
   const found = new Set<string>();
   rewriteIds(expr, knownIds, (id) => found.add(id));
   return found;

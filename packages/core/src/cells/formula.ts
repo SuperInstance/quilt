@@ -58,24 +58,33 @@
 
 import type { Cell, CellValue, CallerContext, CellId } from '../types.js';
 import { contextKey, debugEnabled, explain, remember, type FormulaMode } from '../context.js';
-import { compileExpression, FORMULA_HELPERS, rewriteIds } from '../expression.js';
+import { compileExpression, FORMULA_HELPERS, IdIndex, rewriteIds } from '../expression.js';
 
 /** A formula, ready to run. */
 type CompiledFormula = (cells: Record<string, unknown>, caller: CallerContext) => unknown;
 
-/** Formulas are compiled once, until they or the cells around them change. */
-const compiled = new WeakMap<Cell, { expr: string; mode: FormulaMode; cells: object; count: number; run: CompiledFormula }>();
+/** A formula with the cells it reads, or `undefined` when it may read any of them. */
+interface Prepared { run: CompiledFormula; reads: readonly CellId[] | undefined }
 
-function compile(cell: Cell, allCells: Map<CellId, Cell>, mode: FormulaMode): CompiledFormula {
+/** Formulas are compiled once, until they or the cells around them change. */
+const compiled = new WeakMap<Cell, Prepared & { expr: string; mode: FormulaMode; cells: object; count: number }>();
+
+function compile(cell: Cell, allCells: Map<CellId, Cell>, mode: FormulaMode, ids?: IdIndex): Prepared {
   const expr = cell.def.expr!;
   const known = compiled.get(cell);
   if (known && known.expr === expr && known.mode === mode && known.cells === allCells && known.count === allCells.size) {
-    return known.run;
+    return known;
   }
-  const body = rewriteIds(expr.startsWith('=') ? expr.slice(1) : expr, allCells.keys());
+  const source = expr.startsWith('=') ? expr.slice(1) : expr;
+  const found = new Set<CellId>();
+  const body = rewriteIds(source, ids ?? allCells.keys(), (id) => found.add(id));
   const run = mode === 'javascript' ? compileJavaScript(body) : compileBody(body);
-  compiled.set(cell, { expr, mode, cells: allCells, count: allCells.size, run });
-  return run;
+  // A formula that says `cells` can look at any cell, and JavaScript can
+  // reach a name in ways we do not see (as can an escape). Those get them all.
+  const reads = mode === 'javascript' || /cells|\\/.test(source) ? undefined : [...found];
+  const prepared = { expr, mode, cells: allCells, count: allCells.size, run, reads };
+  compiled.set(cell, prepared);
+  return prepared;
 }
 
 function compileBody(body: string): CompiledFormula {
@@ -123,6 +132,7 @@ const helperClamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, 
  */
 export function evaluateFormula(
   cell: Cell, ctx: CallerContext, allCells: Map<CellId, Cell>, mode: FormulaMode = 'evaluator',
+  ids?: IdIndex,
 ): CellValue {
   if (!cell.def.expr) {
     return { data: undefined, status: 'error', error: { message: 'formula cell has no expr' } };
@@ -136,13 +146,13 @@ export function evaluateFormula(
   }
 
   try {
-    // Build a Record of all cell values for the formula to access.
+    const { run, reads } = compile(cell, allCells, mode, ids);
+    // Build a Record of the values of the cells it reads.
     // We use a Proxy so any property access returns the value if it
     // exists, otherwise undefined (no thrown errors for missing cells).
     const cellValues: Record<string, unknown> = {};
-    for (const [id, other] of allCells) {
-      cellValues[id] = other.value.data;
-    }
+    if (reads) for (const id of reads) cellValues[id] = allCells.get(id)!.value.data;
+    else for (const [id, other] of allCells) cellValues[id] = other.value.data;
     const cellProxy = new Proxy(cellValues, {
       get(target, prop) {
         if (typeof prop === 'string' && prop in target) {
@@ -156,7 +166,7 @@ export function evaluateFormula(
       },
     });
 
-    const result = compile(cell, allCells, mode)(cellProxy, ctx);
+    const result = run(cellProxy, ctx);
 
     const value: CellValue = {
       data: result,
