@@ -91,3 +91,27 @@ cells:
       happens: "Handing formulas a proxy over the real cells saves the copy too. But a formula may return what it was given, and then an old answer changes by itself."
       instead: "Copy only the cells the formula names."
       seen: "2026-12-24, while writing pull request 52. Rejected at the design, not measured."
+
+  - id: rock.pastednames
+    kind: value
+    description: "Pasting cell names into the text of a formula"
+    value:
+      happens: "Replacing `rate` with `cells[...]` by pattern also replaces it inside strings, misses `...rate`, and breaks `{ rate: 1 }`. In quilt-live 13 of 84 examples failed, and the reader's own bugs hid behind them."
+      instead: "Parse the formula, as expression.ts does, or pass the cells in as variables and let the language decide what is a name."
+      seen: "2026-12-24. quilt-live pull request 2."
+
+  - id: rock.fixedscratch
+    kind: value
+    description: "Scratch arrays of a fixed size in C"
+    value:
+      happens: "quilt-c looked for loops with two arrays of 256. A chain of 400 cells wrote past the end, and every test had fewer than 20 cells."
+      instead: "Size scratch space by the graph, and run the tests with -fsanitize=address,undefined on a graph larger than any constant in the file."
+      seen: "2026-12-24. quilt-c pull request 10."
+
+  - id: rock.oldasjudge
+    kind: value
+    description: "The old engine is not always the judge"
+    value:
+      happens: "Comparing old with new stops being useful once the old one is wrong. In quilt-live its answers depended on what had been read before."
+      instead: "Compare with a fresh engine that is given the same values, and with an outside reader such as PyYAML for the sheets."
+      seen: "2026-12-24. quilt-live pull request 2."

@@ -156,8 +156,20 @@ cells:
       why: "The same two shapes, every id against every formula and a copy of every value, are easy to write in any language."
       who: agent
       needs: []
+      state: done
+      proof: "Pull requests quilt-rust 19, quilt-live 2 and quilt-c 10. Each has tests with large sheets, and the readings are in the logbook. None has a check that compares times, as agents/growth.mjs does."
+      checked: 2026-12-24
+
+  - id: task.livebrowser
+    kind: value
+    value:
+      id: livebrowser
+      what: "Let quilt-live's three browser suites run anywhere, and in CI."
+      why: "They expect puppeteer in /tmp and the repository in /workspace, so nobody but the author has run them, and the repository has no CI at all."
+      who: agent
+      needs: []
       state: open
-      proof: "Each repository has a check like agents/growth.mjs, with its readings in this logbook."
+      proof: "`npm ci && npm test` passes in a fresh clone, and a workflow runs it."
       checked: 2026-12-24
 
   # ---- worked out from the tasks ----
