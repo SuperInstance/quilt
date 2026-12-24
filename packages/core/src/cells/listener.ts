@@ -60,7 +60,7 @@
 
 import type { Cell, CellValue, CellId } from '../types.js';
 import type { ProgramRuntime } from './program.js';
-import { evalWhen, emptyContext } from '../context.js';
+import { evalWhen, emptyContext, explain, type FormulaMode } from '../context.js';
 
 /** Monotonic counter for unique event-context keys. */
 let evtCounter = 0;
@@ -87,6 +87,7 @@ export async function fireListener(
   newValue: CellValue,
   prevValue: CellValue,
   runtime: ProgramRuntime,
+  mode: FormulaMode = 'evaluator',
 ): Promise<boolean> {
   if (!cell.def.watch?.length) return false;
   if (!cell.def.watch.includes(changedCellId)) return false;
@@ -95,7 +96,10 @@ export async function fireListener(
   ctx.caller = cell.id;
   ctx.metadata = { changed: changedCellId, prev: prevValue.data, current: newValue.data };
 
-  if (cell.def.condition && !evalWhen(cell.def.condition, ctx)) {
+  try {
+    if (cell.def.condition && !evalWhen(cell.def.condition, ctx, mode)) return false;
+  } catch (err) {
+    console.warn(`[quilt] listener "${cell.id}" did not fire. Condition \`${cell.def.condition}\`: ${explain(err)}`);
     return false;
   }
 

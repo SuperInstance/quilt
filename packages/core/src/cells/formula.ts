@@ -13,25 +13,23 @@
  *
  * Pure: no effects, same input → same output (modulo caller context).
  *
- * The expression language is a tiny safe DSL — just enough to write
- * useful formulas without being Turing-complete. It supports:
+ * The language is one JavaScript expression, or rather the part of it that
+ * formulas need (docs/formulas.md):
  *
  *   - Cell references by id:   =a + b, =compass.heading
  *   - Math:                     =max(a, b), =clamp(x, 0, 100)
  *   - Caller context:           =caller.row > 10
  *   - String operations:        =name + ' — ' + status
  *   - Ternary:                  =x > 0 ? "positive" : "negative"
- *
- * Implementation note: we use `new Function(...)` to compile the
- * expression, then a `with (cells)` block so cell ids are directly
- * in scope. This is a tiny sandbox, NOT a security boundary.
+ *   - Lists:                    =scores.filter(s => s > 5).length
  *
  * =====================================================================
  *  ROLE IN THE SYSTEM
  * =====================================================================
  *
- *     types.ts  ◄── types
- *     context.ts ◄── contextKey (for per-context caching)
+ *     types.ts      ◄── types
+ *     context.ts    ◄── contextKey (for per-context caching)
+ *     expression.ts ◄── the language: compileExpression, rewriteIds
  *        ▲
  *        │ imports
  *        │
@@ -42,146 +40,61 @@
  *     engine.ts  (calls evaluateFormula for kind === 'formula')
  *
  * =====================================================================
- *  WHY THE EXPRESSION TRANSFORMATION MATTERS
+ *  TWO WAYS TO RUN A FORMULA
  * =====================================================================
  *
- * Cell ids can contain dots (e.g. "compass.heading"). JavaScript's
- * `with (cells) { ... }` cannot resolve `compass.heading` as a
- * single lookup — it tries `cells.compass` (undefined), then falls
- * back to global scope (ReferenceError).
+ * Cell ids can contain dots (e.g. "compass.heading"), so each known id is
+ * first replaced with `cells["the.id"]`. Then:
  *
- * So we PRE-PROCESS the expression: replace each known cell id with
- * `cells["the.id"]` (bracket access). This way any id works,
- * including ids with dots, dashes, or special characters.
- *
- * Replacement rules:
- *   - Sort ids longest-first to avoid partial matches
- *   - Use lookbehind/lookahead to ensure we match whole tokens
- *     (not parts of longer identifiers)
- *   - Leave quoted text and property names (`caller.row`) alone
- *
- * Example:
- *   Input:  =compass.heading - desired.heading
- *   Output: =cells["compass.heading"] - cells["desired.heading"]
+ *   'evaluator'  — the default. expression.ts works the expression out. It
+ *                  reaches the cells, the caller, the helpers and a list of
+ *                  globals, and nothing else.
+ *   'javascript' — the engine option `formulas: 'javascript'`. The text is
+ *                  compiled with `new Function` and runs with the host's
+ *                  permissions, for sheets you trust that need more.
  *
  * =====================================================================
  */
 
 import type { Cell, CellValue, CallerContext, CellId } from '../types.js';
-import { contextKey, debugEnabled, remember } from '../context.js';
+import { contextKey, debugEnabled, explain, remember, type FormulaMode } from '../context.js';
+import { compileExpression, FORMULA_HELPERS, rewriteIds } from '../expression.js';
 
-/**
- * The signature of a compiled formula. Takes the cell values proxy
- * plus helpers, returns the computed value.
- *
- * Why positional args and not a single object? Because `new Function`
- * with named parameters gives us better stack traces and lets the
- * formula reference them directly.
- */
-type CompiledFormula = (
-  cells: Record<string, unknown>,
-  abs: (n: number) => number,
-  min: (...n: number[]) => number,
-  max: (...n: number[]) => number,
-  clamp: (n: number, lo: number, hi: number) => number,
-  caller: CallerContext,
-) => unknown;
+/** A formula, ready to run. */
+type CompiledFormula = (cells: Record<string, unknown>, caller: CallerContext) => unknown;
 
-/**
- * The pattern for "one of these cell ids, as a whole token": not part of a
- * longer identifier. `\b` would not do, because an id may begin or end with
- * a character that is not a word character. Longest first, so that
- * `compass.heading` wins over `compass`.
- */
-function idPattern(ids: Iterable<string>, flags: string): RegExp {
-  const alternatives = Array.from(ids)
-    .sort((a, b) => b.length - a.length)
-    .map((id) => id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  return new RegExp(`(?<![A-Za-z0-9_])(?:${alternatives.join('|')})(?![A-Za-z0-9_])`, flags);
-}
+/** Formulas are compiled once, until they or the cells around them change. */
+const compiled = new WeakMap<Cell, { expr: string; mode: FormulaMode; cells: object; count: number; run: CompiledFormula }>();
 
-/**
- * Replace each known cell id in the expression with `cells["the.id"]`.
- *
- * One pass over the text, so a replacement is never itself rewritten.
- * Text inside quotes is left alone, and so is a property name after a
- * dot: with a cell called `row`, `caller.row` still means the caller's.
- */
-function rewriteIds(expr: string, knownIds: Iterable<string>, onId?: (id: CellId) => void): string {
-  const id = idPattern(knownIds, 'y');
-  const quoted = /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/ys;
-  let out = '';
-  let i = 0;
-  // Open braces and templates around the current position. Inside a
-  // template we copy text until `${`, then we are back in code.
-  const open: Array<'{' | '`'> = [];
-
-  const take = (re: RegExp): string | undefined => {
-    re.lastIndex = i;
-    return re.exec(expr)?.[0];
-  };
-
-  while (i < expr.length) {
-    const ch = expr[i]!;
-    let text = ch;
-    let replacement: string | undefined;
-    if (open.at(-1) === '`') {
-      if (ch === '\\') text = expr.slice(i, i + 2);
-      else if (ch === '`') open.pop();
-      else if (expr.startsWith('${', i)) {
-        text = '${';
-        open.push('{');
-      }
-    } else if (ch === '`') open.push('`');
-    else if (ch === '{') open.push('{');
-    else if (ch === '}') open.pop();
-    else if (ch === "'" || ch === '"') text = take(quoted) ?? ch;
-    else if (!/(?<!\.\.)\.\s*$/.test(out)) {
-      const found = take(id);
-      if (found) {
-        text = found;
-        replacement = `cells[${JSON.stringify(found)}]`;
-        onId?.(found);
-      }
-    }
-    out += replacement ?? text;
-    i += text.length;
+function compile(cell: Cell, allCells: Map<CellId, Cell>, mode: FormulaMode): CompiledFormula {
+  const expr = cell.def.expr!;
+  const known = compiled.get(cell);
+  if (known && known.expr === expr && known.mode === mode && known.cells === allCells && known.count === allCells.size) {
+    return known.run;
   }
-  return out;
+  const body = rewriteIds(expr.startsWith('=') ? expr.slice(1) : expr, allCells.keys());
+  const run = mode === 'javascript' ? compileJavaScript(body) : compileBody(body);
+  compiled.set(cell, { expr, mode, cells: allCells, count: allCells.size, run });
+  return run;
 }
 
-/** The known cell ids that a formula reads. */
-export function referencedIds(expr: string, knownIds: Iterable<string>): Set<CellId> {
-  const found = new Set<CellId>();
-  rewriteIds(expr, knownIds, (id) => found.add(id));
-  return found;
+function compileBody(body: string): CompiledFormula {
+  const run = compileExpression(body);
+  return (cells, caller) => run({ ...FORMULA_HELPERS, cells, caller });
 }
 
-/**
- * Compile a formula expression to a JavaScript function. The returned
- * function takes positional args: cells, abs, min, max, clamp, caller.
- *
- * KNOWN IDS are passed in so we can rewrite them to bracket access.
- * The function body uses `with (cells)` to make cell ids visible
- * inside the expression (after rewriting).
- *
- * Why not "use strict"? Because `with` is not allowed in strict mode.
- * The function is a tiny sandbox, not a security boundary — for
- * untrusted expressions, use a proper expression parser.
- */
-function compile(expr: string, knownIds: Iterable<string>): CompiledFormula {
-  const body = rewriteIds(expr.startsWith('=') ? expr.slice(1) : expr, knownIds);
-
+/** `with (cells)` makes cell ids visible, so this function is not strict. */
+function compileJavaScript(body: string): CompiledFormula {
   // eslint-disable-next-line no-new-func
-  return new Function(
+  const fn = new Function(
     'cells',
     'abs', 'min', 'max', 'clamp', 'caller',
     `with (cells) { return (${body}); }`,
-  ) as unknown as CompiledFormula;
+  );
+  return (cells, caller) => fn(cells, helperAbs, helperMin, helperMax, helperClamp, caller);
 }
 
-// Helper functions exposed to formula bodies. Defined as constants so
-// the compiler can reference them in the function call.
+// The same helpers for formulas that run as JavaScript.
 const helperAbs = (n: number) => Math.abs(n);
 const helperMin = (...n: number[]) => Math.min(...n);
 const helperMax = (...n: number[]) => Math.max(...n);
@@ -193,7 +106,7 @@ const helperClamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, 
  * Steps:
  *   1. Check per-context cache (same context → return cached value)
  *   2. Build a cells proxy from all known cells
- *   3. Compile the expression (with id rewriting)
+ *   3. Compile the expression, if this is the first time
  *   4. Call the compiled function with the proxy + helpers
  *   5. Cache the result and return
  *
@@ -205,9 +118,12 @@ const helperClamp = (n: number, lo: number, hi: number) => Math.min(Math.max(n, 
  * @param cell - the cell instance
  * @param ctx - the caller context (used for cache key)
  * @param allCells - the full cell map (for expression evaluation)
+ * @param mode - how to run the expression, see the top of this file
  * @returns the computed value, or an error CellValue if the formula threw
  */
-export function evaluateFormula(cell: Cell, ctx: CallerContext, allCells: Map<CellId, Cell>): CellValue {
+export function evaluateFormula(
+  cell: Cell, ctx: CallerContext, allCells: Map<CellId, Cell>, mode: FormulaMode = 'evaluator',
+): CellValue {
   if (!cell.def.expr) {
     return { data: undefined, status: 'error', error: { message: 'formula cell has no expr' } };
   }
@@ -240,15 +156,7 @@ export function evaluateFormula(cell: Cell, ctx: CallerContext, allCells: Map<Ce
       },
     });
 
-    const fn = compile(cell.def.expr, allCells.keys());
-    const result = fn(
-      cellProxy as unknown as Record<CellId, unknown>,
-      helperAbs,
-      helperMin,
-      helperMax,
-      helperClamp,
-      ctx,
-    );
+    const result = compile(cell, allCells, mode)(cellProxy, ctx);
 
     const value: CellValue = {
       data: result,
@@ -264,7 +172,7 @@ export function evaluateFormula(cell: Cell, ctx: CallerContext, allCells: Map<Ce
     cell.value = value;
     return value;
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = explain(err);
     if (debugEnabled()) {
       console.error(`[quilt] formula ${cell.id} failed:`, err);
     }

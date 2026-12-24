@@ -90,8 +90,8 @@ export default [
       // (predates the rule); defensive `let x = default` inits are intentional.
       'no-useless-assignment': 'off',
       'no-debugger': 'error',
-      // The formula/program/context cells compile expressions with
-      // `new Function`/`new AsyncFunction` by design; those three call sites
+      // Program cells, and formulas and conditions under the engine option
+      // `formulas: 'javascript'`, compile text by design; those call sites
       // carry explicit `eslint-disable-next-line no-new-func` directives.
       'no-new-func': 'error',
       'no-var': 'error',

@@ -101,9 +101,10 @@ import type {
   Cell, CellDef, CellId, CellRef, CellKind, CallerContext, CellValue,
   SheetDef, Subscription, EvaluationTrace,
 } from './types.js';
-import { emptyContext, extendContext, contextKey, callKey, debugEnabled, remember } from './context.js';
+import { emptyContext, extendContext, contextKey, callKey, debugEnabled, remember, type FormulaMode } from './context.js';
 import { evaluateValue } from './cells/value.js';
-import { evaluateFormula, referencedIds } from './cells/formula.js';
+import { evaluateFormula } from './cells/formula.js';
+import { referencedIds } from './expression.js';
 import { evaluateApi } from './cells/api.js';
 import { evaluateProgram } from './cells/program.js';
 import { evaluateRouter } from './cells/router.js';
@@ -133,12 +134,25 @@ export interface EngineOptions {
    * (preserves the original pull-based semantics).
    */
   eager?: boolean;
+  /**
+   * How formulas, router rules and listener conditions run (docs/formulas.md).
+   *
+   *   - 'evaluator' (default): the engine works them out itself. They reach
+   *     cells, the caller and a list of globals, also where code from text is
+   *     not allowed.
+   *   - 'javascript': they are compiled to JavaScript and run with the host's
+   *     permissions. For sheets you trust that use more of the language.
+   *
+   * Program cells are JavaScript either way.
+   */
+  formulas?: FormulaMode;
 }
 
 const defaultOptions: Required<Omit<EngineOptions, 'ai'>> = {
   maxConcurrency: 16,
   tracing: false,
   eager: false,
+  formulas: 'evaluator',
 };
 
 /**
@@ -633,7 +647,7 @@ export class QuiltEngine implements ProgramRuntime {
       }
       this.readsOf.set(result, frame.reads);
     } else if (cell.def.kind === 'router') {
-      result = await evaluateRouter(cell, ctx, input, this);
+      result = await evaluateRouter(cell, ctx, input, this, this.options.formulas);
     } else if (cell.def.kind === 'ai') {
       if (!this.options.ai) {
         result = { data: null, status: 'error', error: { message: 'AI cell evaluated but no AI engine configured. Pass an `ai` engine to the QuiltEngine constructor.' } };
@@ -700,7 +714,7 @@ export class QuiltEngine implements ProgramRuntime {
       const message = `circular reference: ${loop.join(' -> ')}`;
       return { data: undefined, status: 'error', error: { message } };
     }
-    return evaluateFormula(cell, ctx, this.cells);
+    return evaluateFormula(cell, ctx, this.cells, this.options.formulas);
   }
 
   /**
@@ -728,7 +742,7 @@ export class QuiltEngine implements ProgramRuntime {
         if (path.includes(depId)) return [...path.slice(path.indexOf(depId)), depId];
         const loop = this.refreshDeps(dep, ctx, [...path, depId], done);
         if (loop) return loop;
-        dep.value = evaluateFormula(dep, ctx, this.cells);
+        dep.value = evaluateFormula(dep, ctx, this.cells, this.options.formulas);
         if (!ready) this.bump(depId);
         remember(dep, contextKey(ctx), dep.value);
         done.add(depId);
@@ -817,7 +831,7 @@ export class QuiltEngine implements ProgramRuntime {
     for (const depId of cell.dependents) {
       const dep = this.cells.get(depId);
       if (!dep || dep.def.kind !== 'listener') continue;
-      await fireListener(dep, changedId, current, prev, this);
+      await fireListener(dep, changedId, current, prev, this, this.options.formulas);
     }
   }
 
