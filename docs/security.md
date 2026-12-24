@@ -49,6 +49,7 @@ Anything that calls into the sheet (via the engine, via MCP, via the CLI) is tre
 |------|--------|-------|
 | Schema validation | ✅ done | The parser validates cell structure |
 | Caller context | ✅ done | Every call carries context |
+| Keeping callers apart | ⚠️ partial | An answer is cached for the caller who asked. But a formula that reads a program, API or AI cell sees that cell's latest value, whoever asked for it. For tenants who must not see each other, use one engine each |
 | Type checking | ❌ not yet | Cell types are documented but not enforced |
 | Capability-based permissions | ❌ not yet | `CellDef.permissions` is declared but ignored |
 | WASM sandbox for program cells | ❌ not yet | Program cells, formulas and conditions run in the host process |

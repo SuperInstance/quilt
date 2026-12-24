@@ -3,7 +3,7 @@
  * before the fix that came with it.
  */
 import { describe, it, expect } from 'vitest';
-import { QuiltEngine, emptyContext, type CallerContext, type CellDef } from '../src/index.js';
+import { QuiltEngine, contextKey, emptyContext, type CallerContext, type Cell, type CellDef } from '../src/index.js';
 
 function sheet(cells: CellDef[], options?: { eager: boolean }): QuiltEngine {
   const engine = new QuiltEngine('t', options);
@@ -140,6 +140,48 @@ describe('formulas that depend on a caller-aware formula', () => {
     const engine = sheet(cells);
     expect((await engine.get('l40', { ...emptyContext(), row: 1 })).data).toBe(2 ** 40);
     expect((await engine.get('l40', { ...emptyContext(), row: 2 })).data).toBe(2 ** 41);
+  });
+});
+
+describe('one caller never gets another caller\'s answer', () => {
+  const ask = (ctx: Partial<CallerContext>) => ({ ...emptyContext(), ...ctx });
+  const who = (id: string, ...tags: string[]) => ask({ identity: { id, type: 'human', tags } });
+
+  it('when only their metadata or sheet differs', async () => {
+    const engine = sheet([formula('t', 'caller.metadata.tenant'), formula('s', 'caller.sheet'), program('p', 'return caller.metadata.tenant')]);
+    for (const tenant of ['a', 'b', 'a']) {
+      expect((await engine.get('t', ask({ metadata: { tenant } }))).data).toBe(tenant);
+      expect((await engine.get('p', ask({ metadata: { tenant } }))).data).toBe(tenant);
+      expect((await engine.get('s', ask({ sheet: tenant }))).data).toBe(tenant);
+    }
+  });
+
+  it('when one is named to look like the other', () => {
+    expect(contextKey(who('x', 'y'))).not.toBe(contextKey(who('x|t:y')));
+    expect(contextKey(who('x', 'a,b'))).not.toBe(contextKey(who('x', 'a', 'b')));
+    expect(contextKey(ask({ row: 1 }))).not.toBe(contextKey(ask({ row: '1' })));
+  });
+
+  it('when their metadata cannot be compared', async () => {
+    const engine = sheet([formula('t', 'caller.metadata.name')]);
+    for (const name of ['a', 'b']) {
+      const metadata: Record<string, unknown> = { name };
+      metadata.self = metadata;
+      expect((await engine.get('t', ask({ metadata }))).data).toBe(name);
+    }
+  });
+
+  it('and the caller\'s own tags are left in their order', () => {
+    const ctx = who('x', 'b', 'a');
+    expect(contextKey(ctx)).toBe(contextKey(who('x', 'a', 'b')));
+    expect(ctx.identity!.tags).toEqual(['b', 'a']);
+  });
+
+  it('and a cell does not keep every answer it ever gave', async () => {
+    const engine = sheet([formula('t', 'caller.metadata.n')]);
+    for (let n = 0; n < 1500; n++) await engine.get('t', ask({ metadata: { n } }));
+    const { contextCache } = (engine as unknown as { cells: Map<string, Cell> }).cells.get('t')!;
+    expect(contextCache.size).toBe(1000);
   });
 });
 

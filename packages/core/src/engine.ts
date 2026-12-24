@@ -101,7 +101,7 @@ import type {
   Cell, CellDef, CellId, CellRef, CellKind, CallerContext, CellValue,
   SheetDef, Subscription, EvaluationTrace,
 } from './types.js';
-import { emptyContext, extendContext, contextKey, callKey, debugEnabled } from './context.js';
+import { emptyContext, extendContext, contextKey, callKey, debugEnabled, remember } from './context.js';
 import { evaluateValue } from './cells/value.js';
 import { evaluateFormula, referencedIds } from './cells/formula.js';
 import { evaluateApi } from './cells/api.js';
@@ -383,7 +383,7 @@ export class QuiltEngine implements ProgramRuntime {
         this.inflight.set(flight, promise);
         try {
           const value = await promise;
-          cell.contextCache.set(key, value);
+          remember(cell, key, value);
           if (cell.def.kind === 'program') {
             const reads = this.readsOf.get(value);
             if (reads) {
@@ -487,7 +487,7 @@ export class QuiltEngine implements ProgramRuntime {
     this.inflight.set(flight, promise);
     try {
       const value = await promise;
-      cell.contextCache.set(key, value);
+      remember(cell, key, value);
       if (cell.def.kind === 'program') {
         const reads = this.readsOf.get(value);
         if (reads) {
@@ -730,7 +730,7 @@ export class QuiltEngine implements ProgramRuntime {
         if (loop) return loop;
         dep.value = evaluateFormula(dep, ctx, this.cells);
         if (!ready) this.bump(depId);
-        dep.contextCache.set(contextKey(ctx), dep.value);
+        remember(dep, contextKey(ctx), dep.value);
         done.add(depId);
       }
     }

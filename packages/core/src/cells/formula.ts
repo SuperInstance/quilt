@@ -68,7 +68,7 @@
  */
 
 import type { Cell, CellValue, CallerContext, CellId } from '../types.js';
-import { contextKey, debugEnabled } from '../context.js';
+import { contextKey, debugEnabled, remember } from '../context.js';
 
 /**
  * The signature of a compiled formula. Takes the cell values proxy
@@ -255,7 +255,7 @@ export function evaluateFormula(cell: Cell, ctx: CallerContext, allCells: Map<Ce
       status: 'ready',
       computedAt: Date.now(),
     };
-    cell.contextCache.set(key, value);
+    remember(cell, key, value);
     // Persist the computed value on the cell itself. A pull seeds the
     // graph: propagation events (listener prev/current, subscriber
     // notifications) read cell.value, and without this store they saw
