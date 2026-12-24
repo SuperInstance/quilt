@@ -80,11 +80,11 @@ surprise.
 run the two side by side on random sheets.
 
 ```bash
-cp -r packages/core/dist /tmp/before     # before you start
-npm run build
-ln -s "$PWD/node_modules" /tmp/node_modules   # so that it finds yaml
-node agents/compare-engines.mjs /tmp/before
+rm -rf node_modules/.before && cp -r packages/core/dist node_modules/.before   # before you start
+npm run build                                                                  # after your change
+node agents/compare-engines.mjs node_modules/.before
 ```
 
+(In `node_modules` it is out of git's sight, and finds the packages it needs.)
 It prints the first sheet that disagrees, with the steps and the seed. A change
 of behaviour that you meant will show too. That is the list for your changelog.
