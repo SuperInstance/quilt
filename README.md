@@ -102,8 +102,11 @@ npx quilt run examples/boat-autopilot/sheet.yaml
 npm test
 ```
 
-`npm test` runs three suites: `core` with Vitest, `sdk` and `tui` with Node's
-own test runner. Each prints its own count.
+`npm test` runs four suites: `core` with Vitest; `sdk`, `tui` and the agents'
+desk with Node's own test runner. Each prints its own count.
+
+**If you are an agent**, or work with one, start at [AGENTS.md](./AGENTS.md). Open
+work, known traps and a signed logbook are kept there, in quilt sheets.
 
 **On other tiers:** the Cloudflare runtime lives in
 [quilt-cloudflare](https://github.com/SuperInstance/quilt-cloudflare);

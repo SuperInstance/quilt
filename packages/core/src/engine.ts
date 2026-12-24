@@ -278,6 +278,13 @@ export class QuiltEngine implements ProgramRuntime {
           console.warn(`[quilt] listener "${cell.id}" ${!cell.def.action ? 'has no action and will never fire one' : `routes to io/sensor cell "${cell.def.action}" — routing is not implemented for io cells yet`}`);
         }
       }
+      // The same for a rule that names a cell: rules see the caller only, so
+      // it would be false for ever.
+      for (const rule of cell.def.kind === 'router' ? cell.def.rules ?? [] : []) {
+        for (const id of referencedIds(rule.when, this.ids)) {
+          if (id !== 'caller') console.warn(`[quilt] router "${cell.id}" has a rule that names the cell "${id}", but rules see only the caller. Use a formula or a program cell for: ${rule.when}`);
+        }
+      }
       for (const dep of cell.def.deps ?? []) {
         this.addDep(cell.id, dep);
       }

@@ -67,27 +67,14 @@ cells:
   # -------------------------------------------------------------------------
 
   - id: building.rooms_with_problems
-    kind: program
-    code: |
-      const rooms = ['lobby', 'lab', 'server_room'];
-      const problems = [];
-      for (const r of rooms) {
-        const v = (await runtime.get('status.' + r)).data;
-        if (v !== 'ok') problems.push(r + ':' + v);
-      }
-      return problems.length === 0 ? 'all_ok' : problems.join(',');
+    kind: formula
+    expr: '=Object.entries({ "lobby": status.lobby, "lab": status.lab, "server_room": status.server_room }).filter(([room, state]) => state != "ok").map(([room, state]) => `${room}:${state}`).join(",") || "all_ok"'
     description: "List of rooms that are not ok, joined with their status"
 
   - id: building.overall
-    kind: router
+    kind: formula
+    expr: '=building.rooms_with_problems.includes(":hot") ? "critical" : building.rooms_with_problems == "all_ok" ? "ok" : "warning"'
     description: "Overall building status, by severity"
-    rules:
-      - when: 'building.rooms_with_problems && building.rooms_with_problems.includes("hot")'
-        route: { value: "critical" }
-      - when: 'building.rooms_with_problems && (building.rooms_with_problems.includes("warm") || building.rooms_with_problems.includes("cold"))'
-        route: { value: "warning" }
-      - when: 'true'
-        route: { value: "ok" }
 
   # -------------------------------------------------------------------------
   # Alerts — listeners that fire on status changes.

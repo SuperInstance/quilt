@@ -85,22 +85,14 @@ cells:
   # -------------------------------------------------------------------------
 
   - id: allow.request
-    kind: router
+    kind: formula
+    expr: "=bucket.projected >= config.cost_per_request"
     description: "Allow or throttle based on bucket level"
-    rules:
-      - when: 'bucket.projected >= config.cost_per_request'
-        route: { value: true }
-      - when: 'true'
-        route: { value: false }
 
   - id: allow.decision_text
-    kind: router
+    kind: formula
+    expr: '=allow.request ? "allowed" : "throttled"'
     description: "Human-readable decision"
-    rules:
-      - when: 'allow.request == true'
-        route: { value: "allowed" }
-      - when: 'true'
-        route: { value: "throttled" }
 
   # -------------------------------------------------------------------------
   # Stats for monitoring

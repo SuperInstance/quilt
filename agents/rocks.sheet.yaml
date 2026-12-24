@@ -1,0 +1,109 @@
+id: rocks
+title: "The rocks"
+description: "What looks like open water and is not. `quilt inspect` lists them; `quilt get agents/rocks.sheet.yaml rock.<name>` tells one."
+version: 0.1.0
+
+cells:
+  - id: rock.routerrules
+    kind: value
+    description: "Router rules and listener conditions see the caller, and no cells"
+    value:
+      happens: "A rule such as `bucket.tokens > 0` is false for ever. Loading the sheet prints a warning."
+      instead: "A formula, when the result is a value. A program cell, when it chooses which cell to call."
+      seen: "2026-12-24, in four of our own examples."
+
+  - id: rock.cellsstale
+    kind: value
+    description: "A formula that uses `cells` keeps its first answer"
+    value:
+      happens: "Object.values(cells).length has no named dependency, so a change elsewhere does not mark it stale."
+      instead: "Name the cells. The board does: see `tasks`."
+      seen: "2026-12-24. Task cellsformula."
+
+  - id: rock.programunrun
+    kind: value
+    description: "A formula reads `undefined` from a program cell that has not run"
+    value:
+      happens: "Asking for a formula refreshes the formulas under it and does not run programs."
+      instead: "Make the lower cell a formula if you can. Otherwise ask for the program first, or use a program on top."
+      seen: "2026-12-24, in ab-test-router: every user landed in one group. Task programread."
+
+  - id: rock.routerring
+    kind: value
+    description: "Routers that route to each other never come back"
+    value:
+      happens: "A formula loop is named in an error. A ring of routers, or one that routes to itself, calls itself until the stack is full."
+      instead: "Route to cells further down only. Nothing checks it for you yet."
+      seen: "2026-12-24, by agents/compare-engines.mjs on a random sheet. Task routerring."
+
+  - id: rock.setnotsaved
+    kind: value
+    description: "`quilt set` changes nothing on disk"
+    value:
+      happens: "It loads the sheet, sets the cell, prints a tick and exits. The next command starts from the file."
+      instead: "Edit the YAML, or keep an engine running with `quilt serve --mcp`."
+      seen: "2026-12-24, packages/cli/src/index.ts, setCell."
+
+  - id: rock.listenerio
+    kind: value
+    description: "A listener cannot yet act on an io or sensor cell"
+    value:
+      happens: "It is accepted, warned about at load, and never fires."
+      instead: "Use a program cell as the action."
+      seen: "2026-12-24, in iot-dashboard. Task listenerio."
+
+  - id: rock.npmbehind
+    kind: value
+    description: "The npm release is behind this repository"
+    value:
+      happens: "0.3.3 compiles formulas to JavaScript, has no canonicalJson, and is slow on large sheets."
+      instead: "Check `npm view @superinstance/quilt-core version` before you tell anyone that a feature is available."
+      seen: "2026-12-24. Task publish."
+
+  - id: rock.pinnedcopy
+    kind: value
+    description: "expression.ts has a twin"
+    value:
+      happens: "quilt-cloudflare holds a copy with a pinned sha256. Changing the original does not break it, and does not reach it."
+      instead: "After a change here, update the copy and its pin there."
+      seen: "2026-12-24. Task cloudflare."
+
+  - id: rock.floats
+    kind: value
+    description: "JavaScript cannot tell 40.0 from 40, and the hash can"
+    value:
+      happens: "Python, Rust and C write a float with its .0. After JSON.parse it is gone, and the hash differs."
+      instead: "parseLossless to read, float(40) to write. docs/canonical-json.md."
+      seen: "packages/core/test/vectors."
+
+  - id: rock.lockfile
+    kind: value
+    description: "An update pull request can carry half a lock file"
+    value:
+      happens: "Dependabot's update 48 changed package.json for the workspaces and not all of package-lock.json, and `npm ci` failed."
+      instead: "Make the same change by hand, run `npm install`, and see that a clean `npm ci` works."
+      seen: "2026-12-24. Replaced by pull request 50."
+
+  - id: rock.squared
+    kind: value
+    description: "Anything done for every cell, for every formula"
+    value:
+      happens: "One pattern of all ids for each formula, or a copy of all values for each evaluation. Twenty cells hide it. 8,000 took 18 seconds."
+      instead: "Pay for what the formula reads. Run agents/growth.mjs after touching the engine."
+      seen: "2026-12-24. Pull request 52."
+
+  - id: rock.recursion
+    kind: value
+    description: "Walking the graph with recursion runs out of stack"
+    value:
+      happens: "A chain of several thousand formulas is an ordinary sheet and a very deep call."
+      instead: "Keep your own stack, as refreshDeps and propagate do. test/scale.test.ts has chains of 20,000."
+      seen: "2026-12-24. Pull request 52."
+
+  - id: rock.triedsnapshot
+    kind: value
+    description: "Tried, and not kept: a live view of the cells for formulas"
+    value:
+      happens: "Handing formulas a proxy over the real cells saves the copy too. But a formula may return what it was given, and then an old answer changes by itself."
+      instead: "Copy only the cells the formula names."
+      seen: "2026-12-24, while writing pull request 52. Rejected at the design, not measured."

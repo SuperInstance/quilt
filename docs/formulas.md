@@ -29,6 +29,7 @@ cells, the caller and what is on this page. Nothing else.
 
 Router rules (`when`) and listener conditions (`condition`) speak the same
 language. They see `caller`, but no cells and none of the four short helpers.
+A router rule that names a cell gets a warning when the sheet is loaded.
 
 This is newer than npm 0.3.3, where formulas are compiled to JavaScript.
 
