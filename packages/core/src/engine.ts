@@ -190,6 +190,9 @@ export class QuiltEngine implements ProgramRuntime {
   /** What isCallerAware() found; forgotten whenever the graph changes. */
   private callerAware: Set<CellId> | undefined;
 
+  /** What readsEverything() found; forgotten whenever the graph changes. */
+  private everything: Set<CellId> | undefined;
+
   /** The read-set behind each value a program cell produced. */
   private readsOf = new WeakMap<CellValue, Set<CellId>>();
 
@@ -212,6 +215,7 @@ export class QuiltEngine implements ProgramRuntime {
     const snap = cell.readVersionCache?.get(key);
     if (!snap) return true;
     for (const [id, v] of snap) {
+      if (this.readsEverything(id)) return false;
       if ((this.cellVersions.get(id) ?? 0) !== v) return false;
     }
     return true;
@@ -274,8 +278,8 @@ export class QuiltEngine implements ProgramRuntime {
         }
         // Loud-failure warning: a listener that can never do anything
         // used to fail silently. Surface it at load time instead.
-        if (!cell.def.action || ['io', 'sensor'].includes(this.cells.get(cell.def.action)?.def.kind ?? '')) {
-          console.warn(`[quilt] listener "${cell.id}" ${!cell.def.action ? 'has no action and will never fire one' : `routes to io/sensor cell "${cell.def.action}" — routing is not implemented for io cells yet`}`);
+        if (!cell.def.action || this.cells.get(cell.def.action)?.def.kind === 'sensor') {
+          console.warn(`[quilt] listener "${cell.id}" ${!cell.def.action ? 'has no action and will never fire one' : `routes to sensor cell "${cell.def.action}", and sensors are only written by the world outside`}`);
         }
       }
       // The same for a rule that names a cell: rules see the caller only, so
@@ -323,6 +327,7 @@ export class QuiltEngine implements ProgramRuntime {
     this.cells.set(def.id, cell);
     this.ids.add(def.id);
     this.callerAware = undefined;
+    this.everything = undefined;
     return cell;
   }
 
@@ -479,6 +484,11 @@ export class QuiltEngine implements ProgramRuntime {
     const cell = this.cells.get(id);
     if (!cell) {
       return { data: undefined, status: 'error', error: { message: `no such cell: ${id}` } };
+    }
+
+    const ring = cell.def.kind === 'router' ? this.routerRing(id, ctx) : undefined;
+    if (ring) {
+      return { data: undefined, status: 'error', error: { message: `circular route: ${ring.join(' -> ')}` } };
     }
 
     const fullCtx = extendContext(ctx, id);
@@ -726,6 +736,21 @@ export class QuiltEngine implements ProgramRuntime {
   }
 
   /**
+   * The way back to this router, when it was reached from itself through
+   * routers only. They hand on the same caller and input, so going round
+   * again could only do the same. (A program in between may change either.)
+   */
+  private routerRing(id: CellId, ctx: CallerContext): CellId[] | undefined {
+    const path = [id];
+    for (const from of [ctx.caller, ...[...(ctx.trace ?? [])].reverse()]) {
+      if (from === undefined || this.cells.get(from)?.def.kind !== 'router') return undefined;
+      path.unshift(from);
+      if (from === id) return path;
+    }
+    return undefined;
+  }
+
+  /**
    * Refresh a formula's dependencies, then evaluate it. Synchronous on
    * purpose: dependency values live on the cells, so nothing may run
    * between refreshing them for one caller and reading them.
@@ -736,6 +761,7 @@ export class QuiltEngine implements ProgramRuntime {
       const message = `circular reference: ${loop.join(' -> ')}`;
       return { data: undefined, status: 'error', error: { message } };
     }
+    if (this.readsEverything(cell.id)) cell.contextCache.clear();
     return evaluateFormula(cell, ctx, this.cells, this.options.formulas, this.ids);
   }
 
@@ -746,7 +772,8 @@ export class QuiltEngine implements ProgramRuntime {
    * stack, so a long chain of cells cannot overflow JavaScript's.
    *
    * A formula that looks at the caller is refreshed even when it is
-   * ready, because the value it holds may be another caller's.
+   * ready, because the value it holds may be another caller's. So is one
+   * that looks at `cells`, because any cell may have changed since.
    *
    * @returns the loop, if the dependencies form one
    */
@@ -763,6 +790,7 @@ export class QuiltEngine implements ProgramRuntime {
         path.pop();
         onPath.delete(top.cell.id);
         if (path.length === 0) break;
+        if (this.readsEverything(top.cell.id)) top.cell.contextCache.clear();
         top.cell.value = evaluateFormula(top.cell, ctx, this.cells, this.options.formulas, this.ids);
         if (!top.ready) this.bump(top.cell.id);
         remember(top.cell, key ??= contextKey(ctx), top.cell.value);
@@ -775,7 +803,7 @@ export class QuiltEngine implements ProgramRuntime {
       const ready = dep.value.status === 'ready';
       if (dep.def.kind === 'value' && !ready) {
         dep.value = evaluateValue(dep, ctx);
-      } else if (dep.def.kind === 'formula' && (!ready || this.isCallerAware(dep))) {
+      } else if (dep.def.kind === 'formula' && (!ready || this.isCallerAware(dep) || this.readsEverything(depId))) {
         if (onPath.has(depId)) {
           const ids = path.map((step) => step.cell.id);
           return [...ids.slice(ids.indexOf(depId)), depId];
@@ -793,20 +821,33 @@ export class QuiltEngine implements ProgramRuntime {
    * mention it to the formulas that use them.
    */
   private isCallerAware(cell: Cell): boolean {
-    if (!this.callerAware) {
-      const aware = new Set<CellId>();
-      for (const c of this.cells.values()) {
-        if (c.def.kind === 'formula' && /\bcaller\b/.test(c.def.expr ?? '')) aware.add(c.id);
-      }
-      // A Set yields what is added while we go through it.
-      for (const id of aware) {
-        for (const depId of this.cells.get(id)!.dependents) {
-          if (this.cells.get(depId)?.def.kind === 'formula') aware.add(depId);
-        }
-      }
-      this.callerAware = aware;
-    }
+    this.callerAware ??= this.formulasOver(/\bcaller\b/);
     return this.callerAware.has(cell.id);
+  }
+
+  /**
+   * Does this formula, or a formula it depends on, look at `cells` itself?
+   * It names no dependency, so no change marks it stale: it is worked out
+   * each time instead.
+   */
+  private readsEverything(id: CellId): boolean {
+    this.everything ??= this.formulasOver(/\bcells\b/);
+    return this.everything.has(id);
+  }
+
+  /** The formulas that match, and every formula that depends on one of them. */
+  private formulasOver(pattern: RegExp): Set<CellId> {
+    const found = new Set<CellId>();
+    for (const c of this.cells.values()) {
+      if (c.def.kind === 'formula' && pattern.test(c.def.expr ?? '')) found.add(c.id);
+    }
+    // A Set yields what is added while we go through it.
+    for (const id of found) {
+      for (const depId of this.cells.get(id)!.dependents) {
+        if (this.cells.get(depId)?.def.kind === 'formula') found.add(depId);
+      }
+    }
+    return found;
   }
 
   /**
@@ -858,7 +899,7 @@ export class QuiltEngine implements ProgramRuntime {
         for (const depId of top.cell.dependents) {
           const dep = this.cells.get(depId);
           if (!dep || dep.def.kind !== 'listener') continue;
-          await fireListener(dep, top.cell.id, top.current, top.prev, this, this.options.formulas);
+          await fireListener(dep, top.cell.id, top.current, top.prev, this, this.options.formulas, this.portFor(dep, ctx));
         }
         continue;
       }
@@ -883,6 +924,23 @@ export class QuiltEngine implements ProgramRuntime {
       seen.add(depId);
       path.push(await arrive(dep));
     }
+  }
+
+  /**
+   * How a listener writes to its action when that is an io cell. The write
+   * carries the trail of listeners behind it, so one that would set itself
+   * off again through io cells is stopped, and says so.
+   */
+  private portFor(listener: Cell, ctx: CallerContext): ((data: unknown) => Promise<void>) | undefined {
+    const action = listener.def.action;
+    if (!action || this.cells.get(action)?.def.kind !== 'io') return undefined;
+    return async (data) => {
+      if (ctx.trace?.includes(listener.id) || ctx.caller === listener.id) {
+        console.warn(`[quilt] listener "${listener.id}" stopped: it was set off by its own write to "${action}"`);
+        return;
+      }
+      await this.push(action, data, extendContext(ctx, listener.id));
+    };
   }
 
   /**
@@ -913,6 +971,7 @@ export class QuiltEngine implements ProgramRuntime {
     if (!fromCell || !toCell) return;
     fromCell.dependencies.add(to);
     this.callerAware = undefined;
+    this.everything = undefined;
     toCell.dependents.add(from);
   }
 

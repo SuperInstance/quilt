@@ -92,6 +92,16 @@ describe('production examples', () => {
 });
 
 describe('the examples do what they say', () => {
+  it('loads every one without a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      for (const { name } of EXAMPLES) load(name);
+      expect(warn.mock.calls).toEqual([]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   const load = (name: string): QuiltEngine => {
     const engine = new QuiltEngine(name);
     engine.loadSheet(parseSheet(readFileSync(join(REPO, 'examples', name, 'sheet.yaml'), 'utf8')));
@@ -124,9 +134,7 @@ describe('the examples do what they say', () => {
   });
 
   it('iot-dashboard: the building is as bad as its worst room', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const engine = load('iot-dashboard');
-    warn.mockRestore();
     for (const room of ['lobby', 'lab', 'server_room']) await engine.push(`thermometer.${room}`, 20);
     const overall = async () => (await engine.get('building.overall')).data;
     expect(await overall()).toBe('ok');
@@ -135,6 +143,8 @@ describe('the examples do what they say', () => {
     await engine.push('thermometer.lobby', 31);
     expect(await overall()).toBe('critical');
     expect((await engine.get('building.rooms_with_problems')).data).toBe('lobby:hot,lab:warm');
+    expect((await engine.get('log.lobby_hot')).data).toEqual({ changed: 'thermometer.lobby', value: 31 });
+    expect((await engine.get('log.building_critical')).data).toEqual({ changed: 'thermometer.lobby', value: 31 });
   });
 
   it('chat-router: picks the model by tier, then by length', async () => {

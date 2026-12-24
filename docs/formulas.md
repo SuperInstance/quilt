@@ -84,6 +84,13 @@ A formula also has to end. It gets ten million steps of work, texts of up to
 repeat a part that itself varies, like `(\w+ )*`, and one with several repeats
 is refused on a long text, because the time it takes can explode.
 
+A formula does not run programs, routers, api calls or AI cells. It uses the
+answer they gave last. Before there is one, the formula is an error that says so,
+unless it says what to use instead: `forecast ?? "not asked yet"`.
+
+A formula can look at `cells`, the whole sheet by id. No single change can mark
+such a formula stale, so it is worked out again each time you ask.
+
 When a formula asks for something it cannot have, the cell is an error that
 names the thing. You never get a quietly different answer:
 

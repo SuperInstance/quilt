@@ -88,3 +88,5 @@ node agents/compare-engines.mjs node_modules/.before
 (In `node_modules` it is out of git's sight, and finds the packages it needs.)
 It prints the first sheet that disagrees, with the steps and the seed. A change
 of behaviour that you meant will show too. That is the list for your changelog.
+To look past it for one you did not mean, teach `randomSheet` to leave that case
+out, as `--plain` does, and run it again.

@@ -64,7 +64,12 @@ import { compileExpression, FORMULA_HELPERS, IdIndex, rewriteIds } from '../expr
 type CompiledFormula = (cells: Record<string, unknown>, caller: CallerContext) => unknown;
 
 /** A formula with the cells it reads, or `undefined` when it may read any of them. */
-interface Prepared { run: CompiledFormula; reads: readonly CellId[] | undefined }
+interface Prepared {
+  run: CompiledFormula;
+  reads: readonly CellId[] | undefined;
+  /** The cells it names, whatever else it may read. */
+  names: readonly CellId[];
+}
 
 /** Formulas are compiled once, until they or the cells around them change. */
 const compiled = new WeakMap<Cell, Prepared & { expr: string; mode: FormulaMode; cells: object; count: number }>();
@@ -82,9 +87,20 @@ function compile(cell: Cell, allCells: Map<CellId, Cell>, mode: FormulaMode, ids
   // A formula that says `cells` can look at any cell, and JavaScript can
   // reach a name in ways we do not see (as can an escape). Those get them all.
   const reads = mode === 'javascript' || /cells|\\/.test(source) ? undefined : [...found];
-  const prepared = { expr, mode, cells: allCells, count: allCells.size, run, reads };
+  const prepared = { expr, mode, cells: allCells, count: allCells.size, run, reads, names: [...found] };
   compiled.set(cell, prepared);
   return prepared;
+}
+
+/**
+ * A cell that this formula names and that only runs when it is asked for,
+ * and has not been. Its value would be `undefined`, and the answer a
+ * normal-looking wrong one. A formula with `??` has said what it wants instead.
+ */
+function notRunYet(expr: string, names: readonly CellId[], allCells: Map<CellId, Cell>): Cell | undefined {
+  if (expr.includes('??')) return undefined;
+  return names.map((id) => allCells.get(id)!)
+    .find((c) => c.value.status === 'idle' && ['program', 'api', 'router', 'ai'].includes(c.def.kind));
 }
 
 function compileBody(body: string): CompiledFormula {
@@ -146,7 +162,9 @@ export function evaluateFormula(
   }
 
   try {
-    const { run, reads } = compile(cell, allCells, mode, ids);
+    const { run, reads, names } = compile(cell, allCells, mode, ids);
+    const idle = notRunYet(cell.def.expr, names, allCells);
+    if (idle) throw new Error(`reads the ${idle.def.kind} cell "${idle.id}", which has not run yet. Ask for "${idle.id}" first, or say what to use until then: ${idle.id} ?? 0`);
     // Build a Record of the values of the cells it reads.
     // We use a Proxy so any property access returns the value if it
     // exists, otherwise undefined (no thrown errors for missing cells).
