@@ -176,7 +176,7 @@ cells:
 
   - id: tasks
     kind: formula
-    expr: "[task.linear, task.publish, task.examples, task.routerscope, task.cellsformula, task.programread, task.routerring, task.listenerio, task.programfresh, task.listenerlazy, task.cloudflare, task.oldcopies, task.growthfamily]"
+    expr: "[task.linear, task.publish, task.examples, task.routerscope, task.cellsformula, task.programread, task.routerring, task.listenerio, task.programfresh, task.listenerlazy, task.cloudflare, task.oldcopies, task.growthfamily, task.livebrowser]"
     description: "Every task. A new one has to be added here"
 
   - id: finished
