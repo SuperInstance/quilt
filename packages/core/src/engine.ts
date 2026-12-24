@@ -101,9 +101,9 @@ import type {
   Cell, CellDef, CellId, CellRef, CellKind, CallerContext, CellValue,
   SheetDef, Subscription, EvaluationTrace,
 } from './types.js';
-import { emptyContext, extendContext, contextKey, callKey } from './context.js';
+import { emptyContext, extendContext, contextKey, callKey, debugEnabled } from './context.js';
 import { evaluateValue } from './cells/value.js';
-import { evaluateFormula } from './cells/formula.js';
+import { evaluateFormula, referencedIds } from './cells/formula.js';
 import { evaluateApi } from './cells/api.js';
 import { evaluateProgram } from './cells/program.js';
 import { evaluateRouter } from './cells/router.js';
@@ -150,7 +150,8 @@ export class QuiltEngine implements ProgramRuntime {
   readonly id: string;
   private cells = new Map<CellId, Cell>();
   private subscriptions = new Map<string, Subscription>();
-  private inflight = new Map<CellId, Promise<CellValue>>();
+  /** Evaluations in progress, by cell AND cache key: only identical requests share one. */
+  private inflight = new Map<string, Promise<CellValue>>();
   private traces: EvaluationTrace[] = [];
 
   /**
@@ -168,8 +169,11 @@ export class QuiltEngine implements ProgramRuntime {
    */
   private readStack: Array<{ owner: CellId; reads: Set<CellId> }> = [];
 
-  /** Read-set of each program cell's most recent evaluation. */
-  private lastEvalReads = new Map<CellId, Set<CellId>>();
+  /** Memo for isCallerAware(); emptied whenever the graph changes. */
+  private callerAware = new Map<CellId, boolean>();
+
+  /** The read-set behind each value a program cell produced. */
+  private readsOf = new WeakMap<CellValue, Set<CellId>>();
 
   private bump(id: CellId): void {
     this.cellVersions.set(id, (this.cellVersions.get(id) ?? 0) + 1);
@@ -291,6 +295,7 @@ export class QuiltEngine implements ProgramRuntime {
       contextCache: new Map(),
     };
     this.cells.set(def.id, cell);
+    this.callerAware.clear();
     return cell;
   }
 
@@ -352,8 +357,7 @@ export class QuiltEngine implements ProgramRuntime {
         return cell.value.status === 'idle' ? evaluateValue(cell, fullCtx) : cell.value;
 
       case 'formula': {
-        await this.refreshDeps(cell, fullCtx);
-        return evaluateFormula(cell, fullCtx, this.cells);
+        return this.evaluateFresh(cell, fullCtx);
       }
 
       case 'api':
@@ -372,23 +376,23 @@ export class QuiltEngine implements ProgramRuntime {
           cell.contextCache.delete(key);
           cell.readVersionCache?.delete(key);
         }
-        if (this.inflight.has(id)) {
-          return this.inflight.get(id)!;
-        }
+        const flight = inflightKey(id, key);
+        const running = this.inflight.get(flight);
+        if (running) return running;
         const promise = this.evaluateEffectful(cell, fullCtx, undefined);
-        this.inflight.set(id, promise);
+        this.inflight.set(flight, promise);
         try {
           const value = await promise;
           cell.contextCache.set(key, value);
           if (cell.def.kind === 'program') {
-            const reads = this.lastEvalReads.get(cell.id);
+            const reads = this.readsOf.get(value);
             if (reads) {
               (cell.readVersionCache ??= new Map()).set(key, this.snapshotReads(reads));
             }
           }
           return value;
         } finally {
-          this.inflight.delete(id);
+          this.inflight.delete(flight);
         }
       }
 
@@ -476,23 +480,23 @@ export class QuiltEngine implements ProgramRuntime {
       cell.contextCache.delete(key);
       cell.readVersionCache?.delete(key);
     }
-    if (this.inflight.has(id)) {
-      return this.inflight.get(id)!;
-    }
+    const flight = inflightKey(id, key);
+    const running = this.inflight.get(flight);
+    if (running) return running;
     const promise = this.evaluateEffectful(cell, fullCtx, input);
-    this.inflight.set(id, promise);
+    this.inflight.set(flight, promise);
     try {
       const value = await promise;
       cell.contextCache.set(key, value);
       if (cell.def.kind === 'program') {
-        const reads = this.lastEvalReads.get(cell.id);
+        const reads = this.readsOf.get(value);
         if (reads) {
           (cell.readVersionCache ??= new Map()).set(key, this.snapshotReads(reads));
         }
       }
       return value;
     } finally {
-      this.inflight.delete(id);
+      this.inflight.delete(flight);
     }
   }
 
@@ -623,14 +627,11 @@ export class QuiltEngine implements ProgramRuntime {
       try {
         result = await evaluateProgram(cell, ctx, input, boundRuntime);
       } finally {
-        this.readStack.pop();
-        // Union into parent frames: a delegate program must invalidate
-        // when the reads of the program it delegates to change.
-        for (const r of frame.reads) {
-          for (const parent of this.readStack) parent.reads.add(r);
-        }
-        this.lastEvalReads.set(cell.id, frame.reads);
+        // Remove THIS frame, which is not the last one when programs
+        // overlap. recordRead() already added every read to the parents.
+        this.readStack.splice(this.readStack.indexOf(frame), 1);
       }
+      this.readsOf.set(result, frame.reads);
     } else if (cell.def.kind === 'router') {
       result = await evaluateRouter(cell, ctx, input, this);
     } else if (cell.def.kind === 'ai') {
@@ -689,24 +690,68 @@ export class QuiltEngine implements ProgramRuntime {
   }
 
   /**
+   * Refresh a formula's dependencies, then evaluate it. Synchronous on
+   * purpose: dependency values live on the cells, so nothing may run
+   * between refreshing them for one caller and reading them.
+   */
+  private evaluateFresh(cell: Cell, ctx: CallerContext): CellValue {
+    const loop = this.refreshDeps(cell, ctx, [cell.id]);
+    if (loop) {
+      const message = `circular reference: ${loop.join(' -> ')}`;
+      return { data: undefined, status: 'error', error: { message } };
+    }
+    return evaluateFormula(cell, ctx, this.cells);
+  }
+
+  /**
    * Recursively refresh formula/value dependencies before computing
    * a formula. This is the "pull" model: we walk down the dep graph
    * and ensure all values are computed.
+   *
+   * A formula that looks at the caller is refreshed even when it is
+   * ready, because the value it holds may be another caller's.
+   *
+   * @param path - the ids from the requested cell down to this one
+   * @param done - formulas already refreshed in this walk
+   * @returns the loop, if the dependencies form one
    */
-  private async refreshDeps(cell: Cell, ctx: CallerContext): Promise<void> {
+  private refreshDeps(
+    cell: Cell, ctx: CallerContext, path: CellId[], done = new Set<CellId>(),
+  ): CellId[] | undefined {
     for (const depId of cell.dependencies) {
       const dep = this.cells.get(depId);
-      if (!dep) continue;
-      if (dep.def.kind === 'value' && dep.value.status !== 'ready') {
+      if (!dep || done.has(depId)) continue;
+      const ready = dep.value.status === 'ready';
+      if (dep.def.kind === 'value' && !ready) {
         dep.value = evaluateValue(dep, ctx);
-      } else if (dep.def.kind === 'formula' && dep.value.status !== 'ready') {
-        await this.refreshDeps(dep, ctx);
-        const v = evaluateFormula(dep, ctx, this.cells);
-        dep.value = v;
-        this.bump(depId);
-        dep.contextCache.set(contextKey(ctx), v);
+      } else if (dep.def.kind === 'formula' && (!ready || this.isCallerAware(dep))) {
+        if (path.includes(depId)) return [...path.slice(path.indexOf(depId)), depId];
+        const loop = this.refreshDeps(dep, ctx, [...path, depId], done);
+        if (loop) return loop;
+        dep.value = evaluateFormula(dep, ctx, this.cells);
+        if (!ready) this.bump(depId);
+        dep.contextCache.set(contextKey(ctx), dep.value);
+        done.add(depId);
       }
     }
+    return undefined;
+  }
+
+  /** Does this formula, or a formula it depends on, mention `caller`? */
+  private isCallerAware(cell: Cell): boolean {
+    let aware = this.callerAware.get(cell.id);
+    if (aware === undefined) {
+      const seen = new Set<CellId>();
+      const mentionsCaller = (id: CellId): boolean => {
+        const c = this.cells.get(id);
+        if (c?.def.kind !== 'formula' || seen.has(id)) return false;
+        seen.add(id);
+        return /\bcaller\b/.test(c.def.expr ?? '') || Array.from(c.dependencies).some(mentionsCaller);
+      };
+      aware = mentionsCaller(cell.id);
+      this.callerAware.set(cell.id, aware);
+    }
+    return aware;
   }
 
   /**
@@ -742,8 +787,7 @@ export class QuiltEngine implements ProgramRuntime {
     if (this.options.eager && cell.def.kind === 'formula' &&
         (cell.value.status === 'stale' || cell.value.status === 'idle')) {
       prev = cell.value; // the stale value still carries the OLD data
-      await this.refreshDeps(cell, ctx);
-      current = evaluateFormula(cell, ctx, this.cells);
+      current = this.evaluateFresh(cell, ctx);
       cell.value = current;
       this.bump(cell.id);
       await this.notify(cell.id, current, prev);
@@ -788,7 +832,7 @@ export class QuiltEngine implements ProgramRuntime {
       try {
         await sub.callback(value, prev);
       } catch (err) {
-        if (process.env.QUILT_DEBUG) {
+        if (debugEnabled()) {
           console.error(`[quilt] subscription error for ${id}:`, err);
         }
       }
@@ -805,15 +849,13 @@ export class QuiltEngine implements ProgramRuntime {
     const toCell = this.cells.get(to);
     if (!fromCell || !toCell) return;
     fromCell.dependencies.add(to);
+    this.callerAware.clear();
     toCell.dependents.add(from);
   }
 
   /**
-   * Naive auto-detection of formula dependencies: scan the
-   * expression for any token that matches a known cell id.
-   *
-   * Good enough for MVP. A real implementation would parse the
-   * expression into an AST and walk it.
+   * Auto-detect dependencies. For a formula: the ids that the formula
+   * evaluator itself resolves to cells, so the two cannot disagree.
    *
    * For AI cells, we scan the prompt, input, and image fields for
    * {{cell.id}} references.
@@ -830,6 +872,12 @@ export class QuiltEngine implements ProgramRuntime {
     if (fields.length === 0) return;
     const text = fields.join(' ');
     const knownIds = new Set(this.cells.keys());
+    if (cell.def.kind === 'formula') {
+      for (const id of referencedIds(text, knownIds)) {
+        if (id !== cell.id) this.addDep(cell.id, id);
+      }
+      return;
+    }
     for (const id of knownIds) {
       if (id === cell.id) continue;
       // Match either {{id}} (template) or \bid\b (raw token)
@@ -840,6 +888,11 @@ export class QuiltEngine implements ProgramRuntime {
       }
     }
   }
+}
+
+/** Key for the in-flight map: the cell plus its cache key. */
+function inflightKey(id: CellId, key: string): string {
+  return JSON.stringify([id, key]);
 }
 
 /**

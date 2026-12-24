@@ -52,6 +52,7 @@
  */
 
 import type { Cell, CellValue, CallerContext, CellId } from '../types.js';
+import { debugEnabled } from '../context.js';
 
 /**
  * The runtime handle exposed to user code in program cells. This is
@@ -137,7 +138,7 @@ export async function evaluateProgram(
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    if (process.env.QUILT_DEBUG) {
+    if (debugEnabled()) {
       console.error(`[quilt] program cell ${cell.id} failed:`, err);
     }
     return { data: undefined, status: 'error', error: { message } };

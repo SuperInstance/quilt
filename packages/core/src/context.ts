@@ -200,3 +200,8 @@ export function callKey(ctx: CallerContext, input: unknown): string {
   if (input === undefined) return base;
   return `${base}|in:${stableJson(input)}`;
 }
+
+/** Is QUILT_DEBUG set? False in a browser, where there is no `process`. */
+export function debugEnabled(): boolean {
+  return Boolean(globalThis.process?.env?.QUILT_DEBUG);
+}
