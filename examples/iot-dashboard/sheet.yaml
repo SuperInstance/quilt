@@ -78,8 +78,8 @@ cells:
 
   # -------------------------------------------------------------------------
   # Alerts — listeners that write to a port when a room turns hot.
-  # They watch the thermometers. A listener on a formula, such as
-  # status.lobby, sees its new value only in an engine that is `eager`.
+  # They watch the thermometers. They could watch a formula, such as
+  # status.lobby, as well.
   # -------------------------------------------------------------------------
 
   - id: alert.lobby_hot

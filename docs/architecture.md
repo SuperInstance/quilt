@@ -30,7 +30,7 @@ Eight cell kinds, each with a distinct evaluation semantics:
 | Kind | Trigger | Pure? | Async? | Has effects? |
 |------|---------|-------|--------|--------------|
 | `value` | never (static) | yes | no | no |
-| `formula` | pull (dep changed) | yes | no | no |
+| `formula` | pull, or a change when it is watched | yes | no | no |
 | `api` | call | no | yes | yes (network/model) |
 | `program` | call | no | yes | yes (any) |
 | `sensor` | push (external) | no | no | no (read-only) |
@@ -53,10 +53,14 @@ When you write a formula like `=a + b`, the engine scans the expression for know
 When `a` changes, the engine:
 1. Marks `sum` as stale.
 2. Invalidates `sum`'s caller-aware cache.
-3. Notifies subscribers of `a`.
-4. Walks dependents (depth-first), recursively.
+3. Does the same for everything downstream of `sum`.
+4. Works out the formulas that a subscriber or a listener watches, and tells them the value before and after. With `eager: true` it works out every formula downstream.
 
-This is the same algorithm Excel uses. The difference is that Quilt extends it to async, effectful, and caller-aware cells.
+Subscribers of `a` itself are told first. All marking is done before any formula is worked out, so a formula that `a` reaches in two ways never mixes a new value with an old one. If a subscriber makes another change on the way, those who have not been told yet hear of both at once: the oldest value and the newest.
+
+A formula over a `program`, `api`, `router` or `ai` cell does not run it. It uses the last answer that cell gave to the same caller, and is an error until there is one. A new answer reaches the formula the next time it is asked for. It does not set off subscribers or listeners of the formula.
+
+This is the same idea as in Excel. The difference is that Quilt extends it to async, effectful, and caller-aware cells.
 
 ## Caller context
 

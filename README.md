@@ -378,7 +378,9 @@ A spreadsheet is a build system in disguise. That is how
 reads Excel, and it is the right map for Quilt too. `set()` marks everything
 downstream as stale (a dirty bit), and nothing is recomputed until you `get()`
 it, which [Adapton](https://people.mpi-sws.org/~hammer/adapton-pldi2014.pdf)
-calls demand-driven. (`eager: true` recomputes during `set()` instead.) There
+calls demand-driven. (The exception is a formula that a subscriber or a listener
+watches: `set()` works it out, to tell them. `eager: true` does so for every
+formula.) There
 is no early cutoff: set a cell to the value it already had, and its dependents
 still recompute when asked. Quilt re-runs whole formulas. It does not work out
 the small change in the answer from the small change in the input, as

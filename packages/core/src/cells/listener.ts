@@ -61,7 +61,15 @@
 
 import type { Cell, CellValue, CellId } from '../types.js';
 import type { ProgramRuntime } from './program.js';
-import { evalWhen, emptyContext, explain, type FormulaMode } from '../context.js';
+import { evalWhen, emptyContext, eventContext, explain, type FormulaMode } from '../context.js';
+
+/** `watch` lists as sets: one that names thousands of cells is looked at for each of them. */
+const watchSets = new WeakMap<CellId[], Set<CellId>>();
+function watchSet(watch: CellId[]): Set<CellId> {
+  let set = watchSets.get(watch);
+  if (!set) watchSets.set(watch, set = new Set(watch));
+  return set;
+}
 
 /** Monotonic counter for unique event-context keys. */
 let evtCounter = 0;
@@ -92,8 +100,7 @@ export async function fireListener(
   /** Writes to the action, when that is an io cell and not one to call. */
   write?: (data: unknown) => Promise<void>,
 ): Promise<boolean> {
-  if (!cell.def.watch?.length) return false;
-  if (!cell.def.watch.includes(changedCellId)) return false;
+  if (!cell.def.watch || !watchSet(cell.def.watch).has(changedCellId)) return false;
 
   const ctx = emptyContext();
   ctx.caller = cell.id;
@@ -125,10 +132,8 @@ export async function fireListener(
   // fire, which both busts the cache and exposes the event payload.
   if (cell.def.action) {
     evtCounter += 1;
-    const evtCtx = emptyContext();
-    evtCtx.caller = cell.id;
-    evtCtx.row = `evt-${Date.now()}-${evtCounter}`;
-    evtCtx.metadata = { changed: changedCellId, prev: prevValue.data, current: newValue.data };
+    const evtCtx = eventContext(cell.id, `evt-${Date.now()}-${evtCounter}`,
+      { changed: changedCellId, prev: prevValue.data, current: newValue.data });
     await runtime.call(cell.def.action, event, evtCtx);
   }
 

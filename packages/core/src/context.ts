@@ -56,7 +56,7 @@
  * =====================================================================
  */
 
-import type { CallerContext, Cell, CellId, CellValue } from './types.js';
+import type { CallerContext, Cell, CellId, CellKind, CellValue } from './types.js';
 import { compileExpression, UnsupportedFormulaError } from './expression.js';
 
 /**
@@ -150,6 +150,60 @@ export function remember(cell: Cell, key: string, value: CellValue): void {
     cell.contextCache.delete(oldest);
     cell.readVersionCache?.delete(oldest);
   }
+}
+
+/** Cells that run only when they are asked, and have an answer for each caller. */
+const ON_REQUEST: ReadonlySet<CellKind> = new Set<CellKind>(['program', 'api', 'router', 'ai']);
+
+export function runsOnRequest(cell: Cell): boolean {
+  return ON_REQUEST.has(cell.def.kind);
+}
+
+/** Marks the context of an event, with the parts that only make it unique. */
+const EVENT = Symbol('event');
+type MaybeEvent = CallerContext & { [EVENT]?: Pick<CallerContext, 'row' | 'metadata'> };
+
+/** The context a listener's action runs in. No two are alike, so none is answered from memory. */
+export function eventContext(listener: CellId, row: string, metadata: Record<string, unknown>): CallerContext {
+  const ctx: MaybeEvent = { ...emptyContext(), caller: listener, row, metadata, [EVENT]: { row, metadata } };
+  return ctx;
+}
+
+/**
+ * Who is asking, whichever cell they ask. Two contexts with the same key are
+ * the same caller to a formula that uses what a program answered. An event is
+ * nobody in particular, like a call without a context.
+ */
+export function askerKey(ctx: CallerContext): string {
+  const event = (ctx as MaybeEvent)[EVENT];
+  return contextKey({
+    ...ctx,
+    caller: undefined,
+    row: event && event.row === ctx.row ? undefined : ctx.row,
+    metadata: event && event.metadata === ctx.metadata ? undefined : ctx.metadata,
+  });
+}
+
+/** What the cell held before it answered anyone: a value from the sheet, or nothing. */
+function heldByAll(cell: Cell): CellValue | undefined {
+  const { status, computedAt } = cell.value;
+  return status === 'idle' || (status === 'stale' && computedAt === undefined) ? undefined : cell.value;
+}
+
+/** The last answer that a cell which runs on request gave to this caller. */
+export function answerFor(cell: Cell, asker: string): CellValue | undefined {
+  return cell.answers ? cell.answers.to.get(asker) ?? cell.answers.all : heldByAll(cell);
+}
+
+/** Keep what a cell answered. Call it before the cell holds the answer. True if that is news. */
+export function recordAnswer(cell: Cell, asker: string, value: CellValue): boolean {
+  cell.answers ??= { to: new Map(), all: heldByAll(cell) };
+  const { to } = cell.answers;
+  const news = to.get(asker) !== value;
+  to.delete(asker); // so that the first in the map is who asked longest ago
+  to.set(asker, value);
+  if (to.size > MAX_CONTEXTS) to.delete(to.keys().next().value!);
+  return news;
 }
 
 /**
