@@ -4,7 +4,7 @@
   "type": "module",
   "main": "./dist/index.js",
   "bin": {
-    "quilt": "./dist/index.js"
+    "quilt": "./bin/quilt.js"
   },
   "scripts": {
     "build": "tsc",
@@ -27,6 +27,7 @@
   },
   "license": "Apache-2.0",
   "files": [
+    "bin",
     "dist",
     "README.md",
     "LICENSE"

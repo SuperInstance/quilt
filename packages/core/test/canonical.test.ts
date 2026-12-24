@@ -2,7 +2,7 @@
  * The canonical JSON form, against the vectors every Quilt tier shares.
  *
  * test/vectors/ holds unchanged copies from SuperInstance/quilt-rust at
- * commit 000fd4820ace3c93066abb5bde90c326da2272ba (compat/). To update,
+ * commit 030ab21cf7a9b6ca91462643090c65be2945c542 (compat/). To update,
  * copy the files again and change the commit and digests here.
  */
 import { createHash } from 'node:crypto';
@@ -22,14 +22,15 @@ const VECTORS = read('canonical-vectors.json');
 const GOLDEN = read('golden.json');
 
 interface Vector { name: string; value: CanonicalValue; canonical: string; sha256: string }
-interface VectorFile { spec: string; case_count: number; cases: Vector[] }
+interface TextVector { name: string; text: string; canonical: string | null; sha256: string | null }
+interface VectorFile { spec: string; case_count: number; cases: Vector[]; text_cases: TextVector[] }
 // parseLossless, so that the `value` fields keep their float markers.
 const vectors = parseLossless(VECTORS) as unknown as VectorFile;
 
 describe('shared canonical vectors', () => {
   it('are the unchanged upstream files', () => {
-    expect(nodeSha(VECTORS)).toBe('9979aec10ce5226a276deb178a5e3d720c6d5a1627d7abfe96652188e0876ec9');
-    expect(nodeSha(GOLDEN)).toBe('1a66862093c2c7ed6d81f718c8de2404d77e66a2290ba54f67e2571a799423b0');
+    expect(nodeSha(VECTORS)).toBe('f7238ce08237099fd80d8bce89e41ee6404cca9ea6f0e155c99b52a220029b27');
+    expect(nodeSha(GOLDEN)).toBe('2083212b48927a4fba6cc9f7db8ac10eba391696a451646be36cc00cebeb2877');
     expect(vectors.spec).toBe('quilt-canonical-vectors/1');
     expect(vectors.cases).toHaveLength(vectors.case_count);
   });
@@ -37,6 +38,16 @@ describe('shared canonical vectors', () => {
   it.each(vectors.cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
     expect(canonicalJson(c.value)).toBe(c.canonical);
     expect(canonicalHash(c.value)).toBe(c.sha256);
+  });
+
+  // JSON text, for what a parsed value can no longer show. A null means every port refuses it.
+  it.each(vectors.text_cases.map((c) => [c.name, c] as const))('text: %s', (_name, c) => {
+    if (c.canonical === null) {
+      expect(() => canon(c.text)).toThrow();
+    } else {
+      expect(canon(c.text)).toBe(c.canonical);
+      expect(canonicalHash(parseLossless(c.text))).toBe(c.sha256);
+    }
   });
 });
 
@@ -208,6 +219,14 @@ describe('verifyLedger', () => {
 
   it('verifies the golden chain', () => {
     expect(verifyLedger(text)).toEqual({ intact: true, verified: 3, firstBreak: null, head });
+  });
+
+  const nullPriors = (parseLossless(GOLDEN) as unknown as {
+    op_e_null_prior: { transcripts: { name: string; ledger: { entries: CanonicalValue[] } & CanonicalValue }[] };
+  }).op_e_null_prior.transcripts;
+  it.each(nullPriors.map((t) => [t.name, t.ledger] as const))('null is a state: %s', (_name, ledger) => {
+    expect(verifyLedger(canonicalJson(ledger)))
+      .toMatchObject({ intact: true, verified: ledger.entries.length, firstBreak: null });
   });
 
   it('finds an edited entry, cell id or genesis', () => {

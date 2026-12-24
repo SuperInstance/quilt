@@ -72,7 +72,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: SuperInstance/quilt-rust
-          ref: 000fd4820ace3c93066abb5bde90c326da2272ba
+          ref: 030ab21cf7a9b6ca91462643090c65be2945c542
           path: quilt-rust
       - uses: actions/setup-node@v7
         with:
