@@ -1,0 +1,7 @@
+[workspace]
+members = ["quilt-cell", "quilt-jepa", "quilt-murmur", "quilt-save", "quilt-topology"]
+resolver = "2"
+
+# Build quilt-save against the quilt-cell beside it, not the one on crates.io.
+[patch.crates-io]
+quilt-cell = { path = "quilt-cell" }

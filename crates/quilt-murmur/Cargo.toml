@@ -1,0 +1,16 @@
+[package]
+name = "quilt-murmur"
+version = "0.6.0"
+authors = ["Mavis / SuperInstance <casey.digennaro@gmail.com>"]
+description = "Quilt Murmur primitive — gossip protocol"
+license = "MIT"
+homepage = "https://superinstance.dev"
+repository = "https://github.com/SuperInstance/quilt"
+documentation = "https://docs.rs/quilt-murmur"
+keywords = ["quilt", "cell", "murmur", "gossip"]
+categories = ["data-structures", "network-programming"]
+readme = "README.md"
+edition = "2021"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
