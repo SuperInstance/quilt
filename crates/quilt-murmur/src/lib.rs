@@ -1,5 +1,5 @@
 //! quilt-murmur — the Murmur primitive of a Quilt cell.
-//! 
+//!
 //! Gossip protocol for inter-cell communication.
 //! The cell whispers to its neighbors. The cell listens to its neighbors.
 
@@ -14,7 +14,9 @@ pub struct Murmur {
 }
 
 impl Murmur {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
     pub fn subscribe(&mut self, topic: &str) {
         self.subscriptions.insert(topic.to_string());
     }
@@ -22,18 +24,22 @@ impl Murmur {
         self.subscriptions.remove(topic);
     }
     pub fn gossip(&mut self, topic: &str, message: &str) {
-        self.outbox.push_back((topic.to_string(), message.to_string()));
+        self.outbox
+            .push_back((topic.to_string(), message.to_string()));
     }
     pub fn receive(&mut self, topic: &str, message: &str) {
         if self.subscriptions.contains(topic) {
-            self.inbox.push_back((topic.to_string(), message.to_string()));
+            self.inbox
+                .push_back((topic.to_string(), message.to_string()));
         }
     }
     pub fn listen(&mut self) -> Vec<(String, String)> {
         let msgs: Vec<_> = self.inbox.drain(..).collect();
         msgs
     }
-    pub fn pending(&self) -> usize { self.outbox.len() }
+    pub fn pending(&self) -> usize {
+        self.outbox.len()
+    }
 }
 
 #[cfg(test)]

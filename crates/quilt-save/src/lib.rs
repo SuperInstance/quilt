@@ -24,7 +24,9 @@ impl Qzt {
             edges: vec![],
         }
     }
-    pub fn add_cell(&mut self, cell: Cell) { self.cells.push(cell); }
+    pub fn add_cell(&mut self, cell: Cell) {
+        self.cells.push(cell);
+    }
     pub fn add_edge(&mut self, from: &str, to: &str, weight: f64) {
         self.edges.push((from.to_string(), to.to_string(), weight));
     }
@@ -35,8 +37,12 @@ impl Qzt {
         let data = std::fs::read_to_string(path)?;
         Ok(serde_json::from_str(&data).unwrap_or_else(|_| Qzt::new("loaded")))
     }
-    pub fn cell_count(&self) -> usize { self.cells.len() }
-    pub fn edge_count(&self) -> usize { self.edges.len() }
+    pub fn cell_count(&self) -> usize {
+        self.cells.len()
+    }
+    pub fn edge_count(&self) -> usize {
+        self.edges.len()
+    }
 }
 
 pub const MAGIC: &str = "QUILT-ZIP-TARGET";

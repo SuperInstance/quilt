@@ -15,7 +15,9 @@ pub struct Z_in {
 }
 
 impl Z_in {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
     pub fn insert(mut self, k: &str, v: f64) -> Self {
         self.data.insert(k.to_string(), v);
         self
@@ -32,7 +34,9 @@ pub struct Z_out {
 }
 
 impl Z_out {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
     pub fn emit(&mut self, k: &str, v: f64) {
         self.data.insert(k.to_string(), v);
     }
@@ -46,12 +50,18 @@ pub struct Jepa {
 }
 
 impl Jepa {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
     pub fn predict(&self, state: &HashMap<String, f64>) -> HashMap<String, f64> {
         // Default: identity prediction
         state.clone()
     }
-    pub fn observe(&mut self, predicted: &HashMap<String, f64>, actual: &HashMap<String, f64>) -> f64 {
+    pub fn observe(
+        &mut self,
+        predicted: &HashMap<String, f64>,
+        actual: &HashMap<String, f64>,
+    ) -> f64 {
         let mut surprise = 0.0;
         let keys: HashSet<&String> = predicted.keys().chain(actual.keys()).collect();
         for k in keys {
@@ -68,13 +78,16 @@ impl Jepa {
 /// DoubleEntry — conservation law: γ (creation/warmth) + η (entropy/κ) = budget.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct DoubleEntry {
-    pub gamma: f64,  // creation/warmth
-    pub eta: f64,    // entropy/κ
+    pub gamma: f64, // creation/warmth
+    pub eta: f64,   // entropy/κ
 }
 
 impl Default for DoubleEntry {
     fn default() -> Self {
-        Self { gamma: 0.5, eta: 0.5 }
+        Self {
+            gamma: 0.5,
+            eta: 0.5,
+        }
     }
 }
 
@@ -82,12 +95,17 @@ impl DoubleEntry {
     pub fn new(gamma: f64, eta: f64) -> Self {
         let total = gamma + eta;
         if total > 0.0 {
-            Self { gamma: gamma / total, eta: eta / total }
+            Self {
+                gamma: gamma / total,
+                eta: eta / total,
+            }
         } else {
             Self::default()
         }
     }
-    pub fn budget(&self) -> f64 { self.gamma + self.eta }
+    pub fn budget(&self) -> f64 {
+        self.gamma + self.eta
+    }
 }
 
 /// Vibe — position/velocity/acceleration through the cell's state space.
@@ -102,7 +120,7 @@ impl Vibe {
     pub fn tick(&mut self, dt: f64) {
         self.velocity += self.acceleration * dt;
         self.position += self.velocity * dt;
-        self.velocity *= 0.99;  // damping
+        self.velocity *= 0.99; // damping
     }
     pub fn nudge(&mut self, force: f64) {
         self.acceleration += force;
@@ -119,7 +137,12 @@ pub struct Gc {
 }
 
 impl Gc {
-    pub fn new() -> Self { Self { phase: "ready".to_string(), ..Default::default() } }
+    pub fn new() -> Self {
+        Self {
+            phase: "ready".to_string(),
+            ..Default::default()
+        }
+    }
     pub fn collect(&mut self) -> u64 {
         // 3-phase GC
         self.merged += 1;
@@ -139,7 +162,9 @@ pub struct Murmur {
 }
 
 impl Murmur {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
     pub fn subscribe(&mut self, topic: &str) {
         self.subscriptions.insert(topic.to_string());
     }
@@ -154,13 +179,16 @@ impl Murmur {
 pub struct Graph {
     pub parents: Vec<String>,
     pub children: Vec<String>,
-    pub edges: Vec<(String, String, f64)>,  // (other, kind, weight)
+    pub edges: Vec<(String, String, f64)>, // (other, kind, weight)
 }
 
 impl Graph {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
     pub fn add_edge(&mut self, other: &str, kind: &str, weight: f64) {
-        self.edges.push((other.to_string(), kind.to_string(), weight));
+        self.edges
+            .push((other.to_string(), kind.to_string(), weight));
     }
 }
 
@@ -197,8 +225,14 @@ impl Cell {
         }
     }
 
-    pub fn with_z_in(mut self, z_in: Z_in) -> Self { self.z_in = z_in; self }
-    pub fn with_kind(mut self, kind: &str) -> Self { self.kind = kind.to_string(); self }
+    pub fn with_z_in(mut self, z_in: Z_in) -> Self {
+        self.z_in = z_in;
+        self
+    }
+    pub fn with_kind(mut self, kind: &str) -> Self {
+        self.kind = kind.to_string();
+        self
+    }
 
     /// Tick: advance the cell by one step. Returns JEPA surprise.
     pub fn tick(&mut self) -> f64 {
@@ -208,7 +242,8 @@ impl Cell {
         let surprise = self.jepa.observe(&predicted, &actual);
         self.z_out.emit("surprise", surprise);
         self.z_out.emit("vibe_position", self.vibe.position);
-        self.murmur.gossip(format!("tick:{}:{}", self.cell_id, surprise));
+        self.murmur
+            .gossip(format!("tick:{}:{}", self.cell_id, surprise));
         self.tick_count += 1;
         surprise
     }
