@@ -12,7 +12,7 @@ cells:
       why: "Without it, 8,000 cells take about 18 seconds to load and a chain of 8,000 formulas overflows the stack."
       who: owner
       needs: []
-      state: open
+      state: done
       proof: "node agents/growth.mjs says steady for every row, on main."
       checked: 2026-12-24
 
