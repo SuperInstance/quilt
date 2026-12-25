@@ -37,6 +37,11 @@ impl Murmur {
         let msgs: Vec<_> = self.inbox.drain(..).collect();
         msgs
     }
+    /// Remove and return the waiting messages, oldest first. Nothing sends
+    /// them for you.
+    pub fn take_outbox(&mut self) -> Vec<(String, String)> {
+        self.outbox.drain(..).collect()
+    }
     pub fn pending(&self) -> usize {
         self.outbox.len()
     }

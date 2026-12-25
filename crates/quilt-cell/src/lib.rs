@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 /// Z_in — input space. What the cell receives.
+#[allow(non_camel_case_types)]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Z_in {
     pub data: HashMap<String, f64>,
@@ -28,6 +29,7 @@ impl Z_in {
 }
 
 /// Z_out — output space. What the cell emits.
+#[allow(non_camel_case_types)]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Z_out {
     pub data: HashMap<String, f64>,
@@ -43,7 +45,11 @@ impl Z_out {
 }
 
 /// JEPA — Joint Embedding Predictive Architecture.
-/// Predict the next state, observe the actual. Surprise = ||predicted - actual||^2.
+/// Predict the next state, observe the actual.
+/// Surprise = ||predicted - actual||, the Euclidean distance. A key missing on
+/// one side counts as 0. NaN and infinite results are returned but are not
+/// added to `history`. The history grows by one per observation until you
+/// drain it.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Jepa {
     pub history: Vec<f64>,
@@ -63,14 +69,25 @@ impl Jepa {
         actual: &HashMap<String, f64>,
     ) -> f64 {
         let mut surprise = 0.0;
+        let mut scaled = 0.0_f64;
         let keys: HashSet<&String> = predicted.keys().chain(actual.keys()).collect();
         for k in keys {
             let p = predicted.get(k).copied().unwrap_or(0.0);
             let a = actual.get(k).copied().unwrap_or(0.0);
-            surprise += (p - a).powi(2);
+            // Equal values differ by nothing, also when both are infinite.
+            let d = if p == a { 0.0 } else { p - a };
+            surprise += d * d;
+            scaled = scaled.hypot(d);
         }
         surprise = surprise.sqrt();
-        self.history.push(surprise);
+        // The squares overflowed or vanished; `hypot` keeps the size.
+        if surprise.is_infinite() || surprise == 0.0 {
+            surprise = scaled;
+        }
+        // A NaN or infinity in the history would spoil every mean after it.
+        if surprise.is_finite() {
+            self.history.push(surprise);
+        }
         surprise
     }
 }
@@ -103,6 +120,17 @@ impl DoubleEntry {
             Self::default()
         }
     }
+    /// Like `new`, but `None` for input that `new` would quietly accept or
+    /// replace: a NaN, an infinity, a negative number, or two zeros.
+    pub fn try_new(gamma: f64, eta: f64) -> Option<Self> {
+        let ok = |x: f64| x.is_finite() && x >= 0.0;
+        let big = gamma.max(eta);
+        if !ok(gamma) || !ok(eta) || big == 0.0 {
+            return None;
+        }
+        // Divide by the larger one first so the sum cannot overflow.
+        Some(Self::new(gamma / big, eta / big))
+    }
     pub fn budget(&self) -> f64 {
         self.gamma + self.eta
     }
@@ -122,12 +150,16 @@ impl Vibe {
         self.position += self.velocity * dt;
         self.velocity *= 0.99; // damping
     }
+    /// Add a constant force. It stays on every later `tick`, so the velocity
+    /// settles near 99 times the force and the position keeps growing. To stop
+    /// pushing, nudge by the opposite amount.
     pub fn nudge(&mut self, force: f64) {
         self.acceleration += force;
     }
 }
 
-/// GC — 3-phase garbage collection: merge → decay → prune.
+/// GC — names the three phases: merge → decay → prune.
+/// A stub: nothing is collected yet.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Gc {
     pub phase: String,
@@ -143,8 +175,8 @@ impl Gc {
             ..Default::default()
         }
     }
+    /// Adds 1 to each of the three counters and returns their sum.
     pub fn collect(&mut self) -> u64 {
-        // 3-phase GC
         self.merged += 1;
         self.decayed += 1;
         self.pruned += 1;
@@ -170,6 +202,11 @@ impl Murmur {
     }
     pub fn gossip(&mut self, msg: String) {
         self.outbox.push_back(msg);
+    }
+    /// Remove and return the waiting messages, oldest first. Nothing sends
+    /// them for you, so call this or the outbox grows with every tick.
+    pub fn take_outbox(&mut self) -> Vec<String> {
+        self.outbox.drain(..).collect()
     }
 }
 
@@ -234,12 +271,39 @@ impl Cell {
         self
     }
 
-    /// Tick: advance the cell by one step. Returns JEPA surprise.
+    /// Advance the cell by one step. Returns JEPA surprise.
+    ///
+    /// The prediction here is `jepa.predict(z_in)`, a copy of the present, so
+    /// **the surprise is always 0** for finite input. The other language
+    /// versions of the cell do the same, and `tick` stays as they are. To hear
+    /// about change, use [`Cell::tick_against`].
     pub fn tick(&mut self) -> f64 {
-        self.vibe.tick(1.0);
         let predicted = self.jepa.predict(&self.z_in.data);
+        self.step(&predicted)
+    }
+
+    /// Like `tick`, but measure the surprise against what you expected.
+    ///
+    /// Quilt's ledger uses persistence as its prior, predict(before) = before:
+    /// keep the input as it was and pass it here. With no earlier state there
+    /// is no prior and no surprise to measure; use `tick` for that first step.
+    ///
+    /// ```
+    /// use quilt_cell::{Cell, Z_in};
+    ///
+    /// let mut cell = Cell::new("c").with_z_in(Z_in::new().insert("x", 1.0));
+    /// let before = cell.z_in.clone();
+    /// cell.z_in = Z_in::new().insert("x", 1000.0);
+    /// assert_eq!(cell.tick_against(&before), 999.0);
+    /// ```
+    pub fn tick_against(&mut self, predicted: &Z_in) -> f64 {
+        self.step(&predicted.data)
+    }
+
+    fn step(&mut self, predicted: &HashMap<String, f64>) -> f64 {
+        self.vibe.tick(1.0);
         let actual = self.z_in.data.clone();
-        let surprise = self.jepa.observe(&predicted, &actual);
+        let surprise = self.jepa.observe(predicted, &actual);
         self.z_out.emit("surprise", surprise);
         self.z_out.emit("vibe_position", self.vibe.position);
         self.murmur
@@ -280,4 +344,7 @@ mod tests {
     }
 }
 
-// Internal: re-export with crate name
+// Compile the README examples with the tests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;

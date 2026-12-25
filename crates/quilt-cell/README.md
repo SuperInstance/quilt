@@ -17,25 +17,32 @@ The cell is the system. A `quilt` cell has 8 primitives:
 
 ```toml
 [dependencies]
-quilt = "0.6"
+quilt-cell = "0.6"
 ```
 
 ## Use
 
 ```rust
-use quilt::{Cell, Z_in, Z_out, Jepa, DoubleEntry, Vibe, Gc, Murmur, Graph};
+use quilt_cell::{Cell, Z_in};
 
-let mut cell = Cell::new("my-cell")
-    .with_z_in(Z_in::new().insert("x", 1.0))
-    .with_jepa(Jepa::new(|state| {
-        let mut next = state.clone();
-        next.insert("y".to_string(), 2.0);
-        next
-    }));
+let mut cell = Cell::new("my-cell").with_z_in(Z_in::new().insert("x", 1.0));
+cell.tick();
 
-let surprise = cell.tick();
-println!("Surprise: {}", surprise);
+let before = cell.z_in.clone();
+cell.z_in = Z_in::new().insert("x", 4.0);
+
+let surprise = cell.tick_against(&before);
+assert_eq!(surprise, 3.0);
 ```
+
+## What works today
+
+- `tick` predicts the present from the present, so its surprise is always 0. The Python cell does the same. Use `tick_against` with the state before, or with your own forecast.
+- `GC` is a stub. It counts and collects nothing.
+- `Murmur` holds messages. Nothing sends them. Empty the outbox with `take_outbox`.
+- `jepa.history` grows by one each tick until you drain it. Both are saved with the cell.
+- `nudge` is a force that stays on. It does not fade.
+- `Graph` stores edges. β₁ is computed in `quilt-topology`.
 
 ## 51 Bridges
 

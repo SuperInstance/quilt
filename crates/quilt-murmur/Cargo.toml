@@ -1,6 +1,6 @@
 [package]
 name = "quilt-murmur"
-version = "0.6.0"
+version = "0.6.1"
 authors = ["Mavis / SuperInstance <casey.digennaro@gmail.com>"]
 description = "Quilt Murmur primitive — gossip protocol"
 license = "MIT"

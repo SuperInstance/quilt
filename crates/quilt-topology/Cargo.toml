@@ -1,12 +1,12 @@
 [package]
 name = "quilt-topology"
-version = "0.6.0"
+version = "0.6.1"
 authors = ["Mavis / SuperInstance <casey.digennaro@gmail.com>"]
 description = "Quilt Graph primitive — substrate topology with β₁ computation"
 license = "MIT"
 homepage = "https://superinstance.dev"
 repository = "https://github.com/SuperInstance/quilt"
-documentation = "https://docs.rs/quilt-graph"
+documentation = "https://docs.rs/quilt-topology"
 keywords = ["quilt", "cell", "graph", "topology"]
 categories = ["data-structures"]
 readme = "README.md"

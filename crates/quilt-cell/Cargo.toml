@@ -1,6 +1,6 @@
 [package]
 name = "quilt-cell"
-version = "0.6.0"
+version = "0.6.1"
 authors = ["Mavis / SuperInstance <casey.digennaro@gmail.com>"]
 description = "Quilt — a reactive, typed, cellular runtime. 8-primitive cell with Z_in, Z_out, JEPA, DoubleEntry, Vibe, GC, Murmur, Graph."
 license = "MIT"
