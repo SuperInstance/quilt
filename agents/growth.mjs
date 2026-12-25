@@ -38,11 +38,33 @@ const JOBS = {
     await engine.get(`x${n}`);
     return async () => { await engine.set('x0', 2); await engine.get(`x${n}`); };
   },
-  // The number of sets grows with the watchers, so in step means double.
+  // The number of sets grows with the watchers, so in step means double. They
+  // watch a cell that does not change: telling all of them each time is n * n.
   notify: (n) => {
-    const engine = loaded(wide(1));
+    const engine = loaded({ id: 'timed', cells: [{ id: 'x0', kind: 'value', value: 1 }, { id: 'x1', kind: 'value', value: 1 }] });
     for (let i = 0; i < n * 4; i++) engine.subscribe('x1', () => {});
     return async () => { for (let i = 0; i < n; i++) await engine.set('x0', i); };
+  },
+  // Every formula of a chain has a listener, and an answer for each caller.
+  'hear.chain': (n) => {
+    const engine = loaded(formulas(n, (i) => i ? `x${i} + 1` : 'x0 + (caller.row ? 1 : 1)'));
+    for (let i = 1; i <= n; i++) engine.subscribe(`x${i}`, () => {});
+    return () => engine.set('x0', 2);
+  },
+  'hear.wide': (n) => {
+    const sheet = wide(n);
+    sheet.cells.push({ id: 'port', kind: 'io' }, { id: 'all', kind: 'listener', watch: sheet.cells.slice(1).map((c) => c.id), action: 'port', condition: 'false' });
+    const engine = loaded(sheet);
+    return () => engine.set('x0', 2);
+  },
+  // A program answers anew, and the end of a chain over it follows.
+  'program.chain': async (n) => {
+    const sheet = chain(n);
+    sheet.cells[0] = { id: 'x0', kind: 'program', code: 'return input;' };
+    const engine = loaded(sheet);
+    await engine.call('x0', 1);
+    await engine.get(`x${n}`);
+    return async () => { await engine.call('x0', 2); await engine.get(`x${n}`); };
   },
 };
 

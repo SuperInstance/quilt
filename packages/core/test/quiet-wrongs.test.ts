@@ -23,6 +23,7 @@ describe('a formula over a cell that runs only when asked', () => {
   it.each(['evaluator', 'javascript'])('is an error that names it, until it has run (%s)', async (formulas) => {
     const engine = engineOf(cells('p * 2'), { formulas });
     expect(await read(engine, 'double')).toMatch(/reads the program cell "p", which has not run yet/);
+    expect(await read(engine, 'more')).toMatch(/reads the program cell "p", which has not run yet/);
     await engine.get('p');
     expect(await read(engine, 'double')).toBe(8);
     expect(await read(engine, 'more')).toBe(9);

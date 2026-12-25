@@ -143,8 +143,8 @@ export type CellRef = string;
  *
  * The split between PURE (value, formula) and EFFECTFUL (everything
  * else) is the most important distinction. Pure cells recompute
- * eagerly when dependencies change. Effectful cells recompute only
- * when explicitly called or pushed, and they can declare what they
+ * when they are asked for after a change, or during it when somebody
+ * listens to them. Effectful cells recompute only when explicitly called or pushed, and they can declare what they
  * did via the `effects` field on the resulting `CellValue`.
  */
 export type CellKind =
@@ -418,6 +418,14 @@ export interface Cell {
    * unchanged. Populated for program cells only; absent elsewhere.
    */
   readVersionCache?: Map<string, Map<CellId, number>>;
+  /**
+   * For cells that run only when asked (program, api, router, ai): the last
+   * answer to each caller, for the formulas that caller asks. `value` holds
+   * only the last answer of all. Unlike `contextCache` these outlive a change
+   * upstream, because a formula does not run the cell again. `all` is a value
+   * that was put in the cell, and is for everyone.
+   */
+  answers?: { to: Map<string, CellValue>; all?: CellValue };
 }
 
 // =====================================================================

@@ -14,19 +14,35 @@ cells:
 
   - id: rock.programcell
     kind: value
-    description: "A formula sees only what a program cell answered last"
+    description: "A formula does not run a program, and sees only its answers to the same caller"
     value:
-      happens: "Before the program has run, the formula is an error that says so. After that it uses the last answer, whoever asked, and does not follow a new one."
-      instead: "Make the lower cell a formula if you can: a formula is worked out for each caller. Otherwise put a program on top."
-      seen: "2026-12-24, in ab-test-router: every user landed in one group. Task programfresh."
+      happens: "Until this caller has asked the program, the formula is an error that says so. A program that reads only `.data` of such a formula gets `undefined` and no reason."
+      instead: "Ask the program first, as the same caller, or make the lower cell a formula: that is worked out for each caller. Look at `.error` too."
+      seen: "2026-12-24, in ab-test-router: every user landed in one group. Until task programfresh, it used the last answer, whoever had asked."
 
   - id: rock.listenformula
     kind: value
-    description: "A listener on a formula hears the old value"
+    description: "The first time, a listener on a formula hears `prev` as undefined"
     value:
-      happens: "Unless the engine is `eager`, a change only marks the formula stale. The listener fires with what it held before."
-      instead: "Listen to the value or sensor underneath, or use `new QuiltEngine(id, { eager: true })`."
-      seen: "2026-12-24, in iot-dashboard. Task listenerlazy."
+      happens: "Nobody had asked for the formula, so there was no value before. A condition such as `prev <= 100 && current > 100` misses a first crossing."
+      instead: "Ask for the formula once after loading, or write `!(caller.metadata.prev > 100)`."
+      seen: "2026-12-24, packages/core/test/following.test.ts. Until task listenerlazy, it heard the old value as the current one."
+
+  - id: rock.halfmarked
+    kind: value
+    description: "Working out a formula before everything is marked stale"
+    value:
+      happens: "v feeds a and b, and both feed d. Working out d on the first way to it uses the new a and the old b, and its listeners hear a value that never was. `eager` did this until 2026-12-24: 12 instead of 23."
+      instead: "Three steps, as in propagate: mark everything, work out, tell. Share what is fresh between the formulas of one change, or a chain that everybody listens to costs its square."
+      seen: "2026-12-24. 10,000 formulas with listeners took 136 s with `eager`."
+
+  - id: rock.setformula
+    kind: value
+    description: "`set` on a formula cell lasts only until it is worked out again"
+    value:
+      happens: "The cells above use the value that was set, and asking for the formula itself brings back the computed one. In comparisons of two builds this looks like a difference of theirs."
+      instead: "Set the cells underneath. To force a value, make the formula say `override ?? computed`."
+      seen: "2026-12-24, 10 of 20,000 random sheets in agents/compare-engines.mjs. Task setformula."
 
   - id: rock.setnotsaved
     kind: value

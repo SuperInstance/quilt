@@ -108,8 +108,8 @@ cells:
       why: "Set v, ask for program p (v times 10), then formula f (p + 1): p says 20 and f still says 11."
       who: agent
       needs: []
-      state: open
-      proof: "A test with that sheet, and one with two callers. A program has an answer for each caller and a cell holds only the last, so marking f stale is not enough: it would then use the other caller's p."
+      state: done
+      proof: "packages/core/test/following.test.ts: a formula over a program cell, and random sheets with three callers against a new engine."
       checked: 2026-12-24
 
   - id: task.listenerlazy
@@ -120,8 +120,8 @@ cells:
       why: "The formula is only marked stale, so the listener is told the old value as if it were current."
       who: agent
       needs: []
-      state: open
-      proof: "A test: v = 1, d = v * 2, a listener on d. Set v to 5, and the listener hears 10. The existing tests for eager still pass."
+      state: done
+      proof: "packages/core/test/following.test.ts: who listens to a formula, once lazy and once eager. The older tests for eager are unchanged."
       checked: 2026-12-24
 
   - id: task.cloudflare
@@ -172,11 +172,71 @@ cells:
       proof: "`npm ci && npm test` passes in a fresh clone, and a workflow runs it."
       checked: 2026-12-24
 
+  - id: task.aicaller
+    kind: value
+    value:
+      id: aicaller
+      what: "An AI cell should put only the asking caller's answers into its prompt."
+      why: "It fills {{cell}} with what the cell holds, which may be another caller's answer. Ann asks program p, Bob asks the AI cell, and the prompt says what p told Ann."
+      who: agent
+      needs: []
+      state: open
+      proof: "A test with two callers and a program, and two callers and a formula that says caller.row, both named in a prompt."
+      checked: 2026-12-24
+
+  - id: task.cellscaller
+    kind: value
+    value:
+      id: cellscaller
+      what: "A formula that looks at `cells` should not see a formula's answer to another caller."
+      why: "With w = caller.row and x = cells[...] of w: Ann asks w, Bob asks x, and x says ann. Naming w directly is right."
+      who: agent
+      needs: []
+      state: open
+      proof: "A test with that sheet. Program cells are right already: packages/core/test/following.test.ts."
+      checked: 2026-12-24
+
+  - id: task.programheard
+    kind: value
+    value:
+      id: programheard
+      what: "Decide whether a new answer of a program should set off those who listen to it, or to a formula over it."
+      why: "Subscribers of the program are told. Listener cells are not, and nobody is told about the formula. Telling them all lets a listener that runs the program set itself off for ever."
+      who: owner
+      needs: []
+      state: open
+      proof: "docs/architecture.md says which, and a test in packages/core/test shows it."
+      checked: 2026-12-24
+
+  - id: task.setformula
+    kind: value
+    value:
+      id: setformula
+      what: "Decide what `set` on a formula cell means: an error, or a value that stays."
+      why: "With a = v + 1 and b = a * 10, set a to 7: b says 70, a says 2. The 7 lasts until something works a out again, and a listener makes that sooner."
+      who: owner
+      needs: []
+      state: open
+      proof: "A test with that sheet."
+      checked: 2026-12-24
+
+  - id: task.errortravel
+    kind: value
+    value:
+      id: errortravel
+      what: "Decide whether a formula over a formula that failed is an error too."
+      why: "It computes with `undefined` and often gives NaN as if all were well. Only `has not run yet` and a loop are passed on."
+      who: owner
+      needs: []
+      state: open
+      proof: "A test: bad = nothing.x, over = bad + 1. docs/formulas.md says which."
+      checked: 2026-12-24
+
   # ---- worked out from the tasks ----
 
   - id: tasks
     kind: formula
-    expr: "[task.linear, task.publish, task.examples, task.routerscope, task.cellsformula, task.programread, task.routerring, task.listenerio, task.programfresh, task.listenerlazy, task.cloudflare, task.oldcopies, task.growthfamily, task.livebrowser]"
+    expr: "[task.linear, task.publish, task.examples, task.routerscope, task.cellsformula, task.programread, task.routerring, task.listenerio, task.programfresh, task.listenerlazy, task.cloudflare, task.oldcopies, task.growthfamily, task.livebrowser, task.aicaller, task.cellscaller, task.programheard, task.setformula, task.errortravel]"
     description: "Every task. A new one has to be added here"
 
   - id: finished

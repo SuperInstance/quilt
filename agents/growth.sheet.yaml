@@ -24,10 +24,19 @@ cells:
   - id: notify
     kind: sensor
     description: "Set a cell while others are being watched"
+  - id: hear.chain
+    kind: sensor
+    description: "Change the start of a chain where somebody listens to every formula"
+  - id: hear.wide
+    kind: sensor
+    description: "Change the one cell under many formulas that one listener watches"
+  - id: program.chain
+    kind: sensor
+    description: "Ask the program under a chain again, and read the end"
 
   - id: readings
     kind: formula
-    expr: '({ "load, wide": load.wide, "load, chain": load.chain, "first read, chain": read.chain, "update, chain": update.chain, "set, with watchers": notify })'
+    expr: '({ "load, wide": load.wide, "load, chain": load.chain, "first read, chain": read.chain, "update, chain": update.chain, "set, with watchers": notify, "set, chain heard": hear.chain, "set, many heard": hear.wide, "program, chain": program.chain })'
     description: "Every reading by name"
 
   - id: report

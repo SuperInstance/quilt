@@ -57,7 +57,7 @@
  */
 
 import type { Cell, CellValue, CallerContext, CellId } from '../types.js';
-import { contextKey, debugEnabled, explain, remember, type FormulaMode } from '../context.js';
+import { answerFor, askerKey, contextKey, debugEnabled, explain, remember, runsOnRequest, type FormulaMode } from '../context.js';
 import { compileExpression, FORMULA_HELPERS, IdIndex, rewriteIds } from '../expression.js';
 
 /** A formula, ready to run. */
@@ -93,14 +93,40 @@ function compile(cell: Cell, allCells: Map<CellId, Cell>, mode: FormulaMode, ids
 }
 
 /**
- * A cell that this formula names and that only runs when it is asked for,
- * and has not been. Its value would be `undefined`, and the answer a
- * normal-looking wrong one. A formula with `??` has said what it wants instead.
+ * What each cell holds for this caller. A cell that runs on request holds the
+ * last answer of all, which may be another caller's: this caller's own is kept
+ * beside it.
  */
-function notRunYet(expr: string, names: readonly CellId[], allCells: Map<CellId, Cell>): Cell | undefined {
-  if (expr.includes('??')) return undefined;
-  return names.map((id) => allCells.get(id)!)
-    .find((c) => c.value.status === 'idle' && ['program', 'api', 'router', 'ai'].includes(c.def.kind));
+function valuesFor(ctx: CallerContext): (cell: Cell) => CellValue | undefined {
+  let asker: string | undefined;
+  return (cell) => runsOnRequest(cell) ? answerFor(cell, asker ??= askerKey(ctx)) : cell.value;
+}
+
+/** The error of a formula that needs an answer nobody asked for yet. */
+class NotAnswered extends Error {}
+
+/** Results that are such an error, for the formulas above to pass on. */
+const unanswered = new WeakMap<CellValue, NotAnswered>();
+
+/**
+ * Refuse a formula that names a cell which only runs when it is asked for, and
+ * has not answered this caller. Its value would be `undefined`, and the answer a
+ * normal-looking wrong one. The same for a formula that names one so refused.
+ * A formula with `??` has said what it wants instead.
+ */
+function needAnswers(expr: string, names: readonly CellId[], allCells: Map<CellId, Cell>, held: ReturnType<typeof valuesFor>): void {
+  if (expr.includes('??')) return;
+  let id: CellId | undefined;
+  for (const name of names) {
+    const value = held(allCells.get(name)!);
+    const below = value && unanswered.get(value);
+    if (below) throw below;
+    if (!value) id ??= name;
+  }
+  if (id === undefined) return;
+  const cell = allCells.get(id)!;
+  const others = cell.answers?.to.size;
+  throw new NotAnswered(`reads the ${cell.def.kind} cell "${id}", which has not run yet${others ? ' for this caller' : ''}. Ask for "${id}" first${others ? ', as the same caller' : ''}, or say what to use until then: ${id} ?? 0`);
 }
 
 function compileBody(body: string): CompiledFormula {
@@ -163,14 +189,14 @@ export function evaluateFormula(
 
   try {
     const { run, reads, names } = compile(cell, allCells, mode, ids);
-    const idle = notRunYet(cell.def.expr, names, allCells);
-    if (idle) throw new Error(`reads the ${idle.def.kind} cell "${idle.id}", which has not run yet. Ask for "${idle.id}" first, or say what to use until then: ${idle.id} ?? 0`);
+    const held = valuesFor(ctx);
+    needAnswers(cell.def.expr, names, allCells, held);
     // Build a Record of the values of the cells it reads.
     // We use a Proxy so any property access returns the value if it
     // exists, otherwise undefined (no thrown errors for missing cells).
     const cellValues: Record<string, unknown> = {};
-    if (reads) for (const id of reads) cellValues[id] = allCells.get(id)!.value.data;
-    else for (const [id, other] of allCells) cellValues[id] = other.value.data;
+    if (reads) for (const id of reads) cellValues[id] = held(allCells.get(id)!)?.data;
+    else for (const [id, other] of allCells) cellValues[id] = held(other)?.data;
     const cellProxy = new Proxy(cellValues, {
       get(target, prop) {
         if (typeof prop === 'string' && prop in target) {
@@ -204,6 +230,8 @@ export function evaluateFormula(
     if (debugEnabled()) {
       console.error(`[quilt] formula ${cell.id} failed:`, err);
     }
-    return { data: undefined, status: 'error', error: { message } };
+    const value: CellValue = { data: undefined, status: 'error', error: { message } };
+    if (err instanceof NotAnswered) unanswered.set(value, err);
+    return value;
   }
 }

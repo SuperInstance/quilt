@@ -33,7 +33,9 @@ console.log((await engine.get('message')).data); // "Hello, Quilt"
   cell can be pending, stale, or errored, not just ready. `status` is
   `'ready' | 'pending' | 'stale' | 'error'`.
 - Formulas reference other cells by bare id and recompute when their
-  inputs change.
+  inputs change. Subscribers and listeners of a formula are told its new value.
+- A formula over a program uses the program's last answer to the same caller,
+  and is an error until there is one.
 - A formula is one JavaScript expression, worked out by the engine without
   turning text into code. It reaches cells, the caller and a list of globals:
   `docs/formulas.md` in the repo. `{ formulas: 'javascript' }` as the second

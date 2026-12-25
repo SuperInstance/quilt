@@ -85,8 +85,12 @@ repeat a part that itself varies, like `(\w+ )*`, and one with several repeats
 is refused on a long text, because the time it takes can explode.
 
 A formula does not run programs, routers, api calls or AI cells. It uses the
-answer they gave last. Before there is one, the formula is an error that says so,
-unless it says what to use instead: `forecast ?? "not asked yet"`.
+last answer they gave to the caller who asks for the formula, and follows when
+they give a new one. An answer to somebody else is never used. Before there is
+one, the formula is an error that says so, and so is a formula built on it,
+unless it says what to use instead: `forecast ?? "not asked yet"`. What a
+listener had a program do was asked by nobody in particular, like a call without
+a context, so a formula asked without a context sees it.
 
 A formula can look at `cells`, the whole sheet by id. No single change can mark
 such a formula stale, so it is worked out again each time you ask.
