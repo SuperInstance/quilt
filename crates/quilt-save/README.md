@@ -8,3 +8,18 @@ The `.qzt` file format. Save/load cells. The cell is portable.
 
 ## License
 MIT
+
+## Install
+
+```bash
+cargo add quilt-save@0.6.2
+```
+
+**Latest release:** [0.6.2](https://docs.rs/quilt-save/0.6.2) · [source](https://github.com/SuperInstance/quilt) · [changelog](https://github.com/SuperInstance/quilt/blob/main/CHANGELOG.md)
+
+## Version history
+
+| Version | Released | What changed |
+|---|---|---|
+| 0.6.2 | 2026-12-25 | Licence: MIT, everywhere and only MIT. Visitor-facing README. |
+| 0.6.0 | 2026-08-21 | See the changelog. |
