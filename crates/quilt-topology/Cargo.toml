@@ -1,6 +1,6 @@
 [package]
 name = "quilt-topology"
-version = "0.6.1"
+version = "0.6.2"
 authors = ["Mavis / SuperInstance <casey.digennaro@gmail.com>"]
 description = "Quilt Graph primitive — substrate topology with β₁ computation"
 license = "MIT"
