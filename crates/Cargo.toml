@@ -1,0 +1,3 @@
+[workspace]
+members = ["quilt-cell", "quilt-jepa", "quilt-murmur", "quilt-save", "quilt-topology"]
+resolver = "2"

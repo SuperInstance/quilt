@@ -97,3 +97,19 @@ jobs:
         run: npm run lint
       - name: Audit dependencies
         run: npm audit --audit-level=high
+
+  rust-crates:
+    name: rust crates
+    runs-on: incredibuild-ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: crates
+    steps:
+      - uses: actions/checkout@v7
+      # The runner's own toolchain. `rustup toolchain install stable` fails to
+      # update it in place here.
+      - run: rustc --version && cargo clippy --version && cargo fmt --version
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
