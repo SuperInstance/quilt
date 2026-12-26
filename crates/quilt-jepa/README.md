@@ -6,9 +6,8 @@ Predict the next state. Observe the actual. Surprise = ||predicted - actual||, t
 
 ## Install
 
-```toml
-[dependencies]
-quilt-jepa = "0.6"
+```bash
+cargo add quilt-jepa@0.6.2
 ```
 
 ## Use
@@ -26,3 +25,12 @@ let surprise = j.observe(&predicted, &actual);  // 3.0
 ## License
 
 MIT
+
+**Latest release:** [0.6.2](https://docs.rs/quilt-jepa/0.6.2) · [source](https://github.com/SuperInstance/quilt) · [changelog](https://github.com/SuperInstance/quilt/blob/main/CHANGELOG.md)
+
+## Version history
+
+| Version | Released | What changed |
+|---|---|---|
+| 0.6.2 | 2026-12-25 | Licence: MIT, everywhere and only MIT. Visitor-facing README. |
+| 0.6.0 | 2026-08-21 | See the changelog. |

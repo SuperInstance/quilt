@@ -1,6 +1,6 @@
 [package]
 name = "quilt-jepa"
-version = "0.6.1"
+version = "0.6.2"
 authors = ["Mavis / SuperInstance <casey.digennaro@gmail.com>"]
 description = "Quilt JEPA primitive — Joint Embedding Predictive Architecture"
 license = "MIT"
