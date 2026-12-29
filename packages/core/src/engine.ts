@@ -245,7 +245,17 @@ export class QuiltEngine implements ProgramRuntime {
     return (this.answersBehind.get(snap) ?? []).every((a) => answerFor(a.cell, a.asker) === a.value);
   }
 
-  /** Snapshot the current versions of the recorded read-set. */
+  /**
+   * A cached answer served to a reader that is recording (a program or a
+   * router evaluating) stands for everything that answer read. Record those
+   * reads too, or the reader's own snapshot misses them.
+   */
+  private passOnReads(cell: Cell, key: string): void {
+    if (this.readStack.length === 0) return;
+    for (const id of cell.readVersionCache?.get(key)?.keys() ?? []) this.recordRead(id);
+  }
+
+    /** Snapshot the current versions of the recorded read-set. */
   private snapshotReads({ reads, answers }: ReadFrame): Map<CellId, number> {
     const snap = new Map<CellId, number>();
     for (const id of reads) snap.set(id, this.cellVersions.get(id) ?? 0);
@@ -438,7 +448,8 @@ export class QuiltEngine implements ProgramRuntime {
           // PATCH 12: program verdicts are only as fresh as the
           // state they read. Other effectful kinds keep their
           // existing invalidation contract.
-          if (cell.def.kind !== 'program' || this.readSetFresh(cell, key)) {
+          if (!carriesReads(cell) || this.readSetFresh(cell, key)) {
+            this.passOnReads(cell, key);
             this.answered(cell, fullCtx, cached);
             return cached;
           }
@@ -453,7 +464,7 @@ export class QuiltEngine implements ProgramRuntime {
         try {
           const value = await promise;
           remember(cell, key, value);
-          if (cell.def.kind === 'program') {
+          if (carriesReads(cell)) {
             const reads = this.readsOf.get(value);
             if (reads) {
               (cell.readVersionCache ??= new Map()).set(key, this.snapshotReads(reads));
@@ -552,7 +563,8 @@ export class QuiltEngine implements ProgramRuntime {
       // same caller+input, mutated undeclared state, stale verdict
       // served forever). Serve cache only while the read-set versions
       // are unchanged.
-      if (cell.def.kind !== 'program' || this.readSetFresh(cell, key)) {
+      if (!carriesReads(cell) || this.readSetFresh(cell, key)) {
+        this.passOnReads(cell, key);
         this.answered(cell, fullCtx, cached);
         return cached;
       }
@@ -567,7 +579,7 @@ export class QuiltEngine implements ProgramRuntime {
     try {
       const value = await promise;
       remember(cell, key, value);
-      if (cell.def.kind === 'program') {
+      if (carriesReads(cell)) {
         const reads = this.readsOf.get(value);
         if (reads) {
           (cell.readVersionCache ??= new Map()).set(key, this.snapshotReads(reads));
@@ -721,7 +733,19 @@ export class QuiltEngine implements ProgramRuntime {
       }
       this.readsOf.set(result, frame);
     } else if (cell.def.kind === 'router') {
-      result = await evaluateRouter(cell, ctx, input, this, this.options.formulas);
+      // A router's answer is whatever the cell it delegates to answered, so
+      // it is only as fresh as that cell's reads. Record them the same way.
+      const frame: ReadFrame = { reads: new Set(), answers: new Map() };
+      this.readStack.push(frame);
+      try {
+        result = await evaluateRouter(cell, ctx, input, this, this.options.formulas);
+      } finally {
+        this.readStack.splice(this.readStack.indexOf(frame), 1);
+      }
+      // The delegate's value object may be shared with its own cache entry;
+      // give the router its own, so each keeps its own read-set.
+      result = { ...result };
+      this.readsOf.set(result, frame);
     } else if (cell.def.kind === 'ai') {
       if (!this.options.ai) {
         result = { data: null, status: 'error', error: { message: 'AI cell evaluated but no AI engine configured. Pass an `ai` engine to the QuiltEngine constructor.' } };
@@ -1130,4 +1154,9 @@ function inflightKey(id: CellId, key: string): string {
  */
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Cells whose cached answers are checked against what they read (PATCH 12). */
+function carriesReads(cell: Cell): boolean {
+  return cell.def.kind === 'program' || cell.def.kind === 'router';
 }
