@@ -192,6 +192,7 @@ async function callMcpTool(
 function substitute(template: string, ctx: CallerContext): string {
   return template.replace(/\{\{([^}]+)\}\}/g, (_, path) => {
     const parts = path.trim().split('.');
+    if (parts[0] === 'caller' && parts.length > 1) parts.shift();
     let value: unknown = ctx;
     for (const p of parts) {
       if (value && typeof value === 'object' && p in (value as Record<string, unknown>)) {
